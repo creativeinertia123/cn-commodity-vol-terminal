@@ -1,0 +1,28 @@
+{
+  "mode": "free",
+  "pricelib_version": "1.1.1",
+  "entry_store": "state/structure_entries.json",
+  "switch_log": "state/model_switch_log.jsonl",
+  "structures": [
+    {
+      "name": "DEMO SC SNOWBALL",
+      "type": "snowball",
+      "subtype": "standard",
+      "underlying": "SC",
+      "spot": 0,
+      "knockin": 450,
+      "knockout": 585,
+      "autocall": 585,
+      "dates": [],
+      "tenor_months": 12,
+      "lock_months": 3,
+      "coupon": 0.12,
+      "coupon_barrier": 450,
+      "notional": 1000000,
+      "engine": "pde",
+      "mode": "free",
+      "enabled": false,
+      "demo_note": "Template only; enable after replacing levels and start date"
+    }
+  ]
+}

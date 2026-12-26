@@ -1,0 +1,455 @@
+{
+  "version": 1,
+  "products": {
+    "SC": {
+      "code": "SC",
+      "exch": "INE",
+      "peer": "energy",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 13
+      },
+      "style_verified": true,
+      "rule_history_complete": true,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "02:30",
+        "annual_sessions": 243
+      },
+      "primary_source": "a_stock_data_official",
+      "fallback_source": "sina_option_json",
+      "validation_source": "a_stock_data_official",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": [
+        {
+          "lots": 5000,
+          "effective_from": "2025-11-10",
+          "citation": "https://www.ine.cn/publicnotice/notice/202510/t20251016_829265.html"
+        },
+        {
+          "lots": 10000,
+          "effective_to": "2025-11-07",
+          "citation": "https://www.ine.cn/news/notice/4398.html"
+        }
+      ],
+      "ltd_citation": "https://www.ine.cn/eng/market/options/sc/contract/",
+      "style_citation": "https://www.ine.cn/eng/market/options/sc/contract/",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 1000,
+      "price_unit_scale": 1.0
+    },
+    "M": {
+      "code": "M",
+      "exch": "DCE",
+      "peer": "ags",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 12
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "sina_option_json",
+      "fallback_source": "akshare_dce_then_sina",
+      "validation_source": "akshare_option_hist_dce",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": null,
+      "ltd_citation": "http://www.dce.com.cn/dalianshangpin/sspz/487396/487400/1499431/index.html",
+      "style_citation": "http://www.dce.com.cn/dalianshangpin/sspz/487396/487400/1499431/index.html",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 10,
+      "price_unit_scale": 1.0,
+      "ltd_history_note": "Current rule verified; post-November-2023 extension date boundary not applied to pre-2024 replays without master date."
+    },
+    "LH": {
+      "code": "LH",
+      "exch": "DCE",
+      "peer": "livestock",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 12
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": null,
+        "night_end": null,
+        "annual_sessions": 243
+      },
+      "primary_source": "sina_option_json",
+      "fallback_source": "akshare_dce_then_sina",
+      "validation_source": "akshare_option_hist_dce",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": null,
+      "ltd_citation": "http://www.dce.com.cn/dalianshangpin/sspz/8606123/8606124/8608208/index.html",
+      "style_citation": "http://www.dce.com.cn/dalianshangpin/sspz/8606123/8606124/8608208/index.html",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 16,
+      "price_unit_scale": 1.0
+    },
+    "TA": {
+      "code": "TA",
+      "exch": "CZCE",
+      "peer": "chem",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "before_calendar_day_last_n",
+        "calendar_day": 15,
+        "n": 3,
+        "effective_contract_min": "2401",
+        "prior_rule": {
+          "kind": "nth_trading_day_prior_month",
+          "n": 3
+        },
+        "revision_citation": "http://www.czce.com.cn/cn/uploadfile/2022/11/04/20221104151904467.docx"
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "a_stock_data_official",
+      "fallback_source": "sina_option_json",
+      "validation_source": "a_stock_data_official",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": {
+        "lots": 10000,
+        "citation": "https://www.czce.com.cn/cn/sspz/pta/bzhy/qqhy/H077002005001002index_1.htm"
+      },
+      "ltd_citation": "https://www.czce.com.cn/cn/sspz/pta/bzhy/qqhy/H077002005001002index_1.htm",
+      "style_citation": "https://www.czce.com.cn/cn/sspz/pta/bzhy/qqhy/H077002005001002index_1.htm",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 5,
+      "price_unit_scale": 1.0
+    },
+    "MA": {
+      "code": "MA",
+      "exch": "CZCE",
+      "peer": "chem",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "before_calendar_day_last_n",
+        "calendar_day": 15,
+        "n": 3,
+        "effective_contract_min": "2401",
+        "prior_rule": {
+          "kind": "nth_trading_day_prior_month",
+          "n": 3
+        },
+        "revision_citation": "http://www.czce.com.cn/cn/uploadfile/2022/11/04/20221104151904467.docx"
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "a_stock_data_official",
+      "fallback_source": "sina_option_json",
+      "validation_source": "a_stock_data_official",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": {
+        "lots": 10000,
+        "citation": "http://www.czce.com.cn/cn/uploadfile/2022/11/04/20221104151904467.docx"
+      },
+      "ltd_citation": "https://www.czce.com.cn/cn/sspz/jc/H077002008index_1.htm",
+      "style_citation": "https://www.czce.com.cn/cn/sspz/jc/H077002008index_1.htm",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 10,
+      "price_unit_scale": 1.0
+    },
+    "PP": {
+      "code": "PP",
+      "exch": "DCE",
+      "peer": "chem",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 12
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "sina_option_json",
+      "fallback_source": "akshare_dce_then_sina",
+      "validation_source": "akshare_option_hist_dce",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": null,
+      "ltd_citation": "http://www.dce.com.cn/dalianshangpin/sspz/6226623/hyygz75/6227284/index.html",
+      "style_citation": "http://www.dce.com.cn/dalianshangpin/sspz/6226623/hyygz75/6227284/index.html",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 5,
+      "price_unit_scale": 1.0
+    },
+    "CU": {
+      "code": "CU",
+      "exch": "SHFE",
+      "peer": "metals",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 5
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "01:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "a_stock_data_official",
+      "fallback_source": "sina_option_json",
+      "validation_source": "a_stock_data_official",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": null,
+      "ltd_citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/cu_o/",
+      "style_citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/cu_o/",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 5,
+      "price_unit_scale": 1.0
+    },
+    "AL": {
+      "code": "AL",
+      "exch": "SHFE",
+      "peer": "metals",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 5
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "01:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "a_stock_data_official",
+      "fallback_source": "sina_option_json",
+      "validation_source": "a_stock_data_official",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": null,
+      "ltd_citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/al_o/",
+      "style_citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/al_o/",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 5,
+      "price_unit_scale": 1.0
+    },
+    "ZN": {
+      "code": "ZN",
+      "exch": "SHFE",
+      "peer": "metals",
+      "style": "american",
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 5
+      },
+      "style_verified": true,
+      "rule_history_complete": false,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "01:00",
+        "annual_sessions": 243
+      },
+      "primary_source": "a_stock_data_official",
+      "fallback_source": "sina_option_json",
+      "validation_source": "a_stock_data_official",
+      "sabr_max_tenor": 55,
+      "svi_min_strikes": 8,
+      "strike_listing_rule": {
+        "range_limit_multiple": 1.5,
+        "publication_basis": "exchange_notices_and_daily_chain"
+      },
+      "listing_oi_threshold": {
+        "lots": 5000,
+        "effective_from": "2025-11-10",
+        "citation": "https://www.shfe.com.cn/publicnotice/notice/202510/t20251016_829267.html"
+      },
+      "ltd_citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/zn_o/",
+      "style_citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/zn_o/",
+      "verified_on": "2026-12-26",
+      "contract_multiplier": 5,
+      "price_unit_scale": 1.0
+    }
+  }
+}

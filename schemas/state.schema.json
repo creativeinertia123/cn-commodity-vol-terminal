@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnvol.local/schemas/state-1.0.0.json",
+  "title": "Versioned product state envelope",
+  "type": "object",
+  "required": ["schema_version", "product", "as_of", "run_id", "surface_state", "spread_state", "greeks_state", "structures_state", "desk_state", "health", "rationale", "evidence_citations", "uncertainty", "risk_notes"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "product": {"type": "string", "pattern": "^[A-Z]{1,4}$"},
+    "as_of": {"type": "string"},
+    "run_id": {"type": "string", "minLength": 8},
+    "surface_state": {"type": ["object", "null"]},
+    "spread_state": {"type": ["object", "null"]},
+    "greeks_state": {"type": ["object", "null"]},
+    "structures_state": {"type": "array"},
+    "desk_state": {"type": ["object", "null"]},
+    "health": {"type": "object"},
+    "rationale": {"type": "string", "minLength": 5},
+    "evidence_citations": {"type": "array", "minItems": 1},
+    "uncertainty": {"type": "object"},
+    "risk_notes": {"type": "array"}
+  },
+  "additionalProperties": true
+}

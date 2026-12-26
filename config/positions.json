@@ -1,0 +1,16 @@
+{
+  "book_name": "PERSONAL DESK",
+  "positions": [],
+  "example_leg_schema": {
+    "symbol": "sc2702C600",
+    "product": "SC",
+    "underlying": "sc2702",
+    "expiry": "YYYY-MM-DD",
+    "strike": 600.0,
+    "option_type": "C",
+    "style": "american",
+    "quantity": 1,
+    "multiplier": 1000,
+    "entry_price": 10.0
+  }
+}

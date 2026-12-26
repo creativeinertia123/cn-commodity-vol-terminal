@@ -1,0 +1,932 @@
+{
+  "as_of": "2026-12-27T00:26:54.597869+08:00",
+  "baseline": {
+    "run_id": "faacb49714ee49ac",
+    "as_of": "2026-12-25T23:15:00+08:00",
+    "latency_s": 12.953600098000152,
+    "fit_ms": 794.7913920002065,
+    "scorecard": {
+      "dimensions": {
+        "quality": 1.0,
+        "pit_validity": 1.0,
+        "evidence_quality": 1.0,
+        "calibration_uncertainty": 1.0,
+        "tool_call_validity": 1.0,
+        "latency": 1.0,
+        "cost_review": 1.0,
+        "risk_safety": 1.0,
+        "reproducibility": 1.0,
+        "speed": 1.0
+      },
+      "weights": {
+        "quality": 0.2,
+        "pit_validity": 0.2,
+        "evidence_quality": 0.1,
+        "calibration_uncertainty": 0.1,
+        "tool_call_validity": 0.05,
+        "latency": 0.05,
+        "cost_review": 0.05,
+        "risk_safety": 0.1,
+        "reproducibility": 0.05,
+        "speed": 0.1
+      },
+      "weighted_score": 1.0,
+      "threshold": 0.8,
+      "hard_gates_passed": true,
+      "passed": true
+    },
+    "review_decision": {
+      "review_status": "approved",
+      "reviewer": "Automated release review (not human sign-off)",
+      "reviewed_at": "2026-12-26T16:25:00.063997+00:00",
+      "baseline_run_id": "faacb49714ee49ac",
+      "scorecard_passed_at_review": true,
+      "notes": "SC baseline automated release gates passed; human reviewer sign-off separate"
+    },
+    "human_signoff_status": "pending_human_signoff"
+  },
+  "expansion_cycle": {
+    "full_cycle": {
+      "products": [
+        "SC",
+        "M",
+        "LH",
+        "TA",
+        "MA",
+        "PP",
+        "CU",
+        "AL",
+        "ZN"
+      ],
+      "cycle_s": 108.01998916100001,
+      "budget_s": 240,
+      "passed_budget": true,
+      "failed_products": [],
+      "finished_at": "2026-12-26T16:26:48.145164+00:00"
+    },
+    "products": {
+      "SC": {
+        "ok": true,
+        "latency_s": 5.058345127999928,
+        "health": "green",
+        "score": 1.0,
+        "validation": "pass",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": 1.3255459449466922,
+        "exchange_delta_mad": 0.0004679205202692347,
+        "fit_ms": 26.90439800016975
+      },
+      "M": {
+        "ok": true,
+        "latency_s": 9.868858252000337,
+        "health": "amber",
+        "score": 0.73,
+        "validation": "source_unavailable",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": null,
+        "exchange_delta_mad": null,
+        "fit_ms": 181.8718499998795
+      },
+      "LH": {
+        "ok": true,
+        "latency_s": 19.074598923000394,
+        "health": "amber",
+        "score": 0.73,
+        "validation": "source_unavailable",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": null,
+        "exchange_delta_mad": null,
+        "fit_ms": 161.9534799997382
+      },
+      "TA": {
+        "ok": true,
+        "latency_s": 7.935660356999961,
+        "health": "green",
+        "score": 1.0,
+        "validation": "pass",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": 0.4630547736052799,
+        "exchange_delta_mad": 0.0009162432449225528,
+        "fit_ms": 137.01503200036314
+      },
+      "MA": {
+        "ok": true,
+        "latency_s": 5.657394261999798,
+        "health": "green",
+        "score": 1.0,
+        "validation": "pass",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": 0.6302080556425906,
+        "exchange_delta_mad": 0.0008465302471833286,
+        "fit_ms": 181.65934900025604
+      },
+      "PP": {
+        "ok": true,
+        "latency_s": 5.644770302999859,
+        "health": "amber",
+        "score": 0.73,
+        "validation": "source_unavailable",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": null,
+        "exchange_delta_mad": null,
+        "fit_ms": 99.99879399993006
+      },
+      "CU": {
+        "ok": true,
+        "latency_s": 10.42716948899988,
+        "health": "green",
+        "score": 1.0,
+        "validation": "pass",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": 0.39457037627577096,
+        "exchange_delta_mad": 0.0004822629649325122,
+        "fit_ms": 197.45428800024456
+      },
+      "AL": {
+        "ok": true,
+        "latency_s": 11.742889170000126,
+        "health": "green",
+        "score": 1.0,
+        "validation": "pass",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": 0.47044336606134785,
+        "exchange_delta_mad": 0.0006947432806263211,
+        "fit_ms": 196.73221799985185
+      },
+      "ZN": {
+        "ok": true,
+        "latency_s": 9.275894916999732,
+        "health": "green",
+        "score": 1.0,
+        "validation": "pass",
+        "pit_valid": true,
+        "exchange_iv_mad_vol_points": 0.4935834450848038,
+        "exchange_delta_mad": 0.0005459359008573246,
+        "fit_ms": 58.567975999721966
+      }
+    },
+    "tolerances": {
+      "exchange_iv_mad_vol_points_max": 3.0,
+      "exchange_delta_mad_max": 0.12
+    }
+  },
+  "offline_replay": {
+    "replay_ms": 6247.583307999776,
+    "product_count": 9,
+    "all_surface_parity": true,
+    "details": {
+      "AL": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:26:20.118002+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "CU": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:26:06.473889+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "LH": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:25:18.489048+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "M": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:25:06+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "MA": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:25:49.542190+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "PP": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:25:58+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "SC": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:25:00.125167+08:00",
+        "runs_replayed_chronologically": 2,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "TA": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:25:39.434033+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      },
+      "ZN": {
+        "target_as_of": "2026-12-27T00:31:48.350224+08:00",
+        "state_archived_as_of": "2026-12-27T00:26:35.621721+08:00",
+        "runs_replayed_chronologically": 1,
+        "network_calls_used": 0,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "surface_rebuilt_from_immutable_parquet_matches_archive": true,
+        "downstream_components_rebuilt_offline": [
+          "surface_state",
+          "spread_state",
+          "structures_state",
+          "greeks_state",
+          "desk_state"
+        ]
+      }
+    }
+  },
+  "cross_checks": {
+    "as_of": "2026-12-26T16:33:06.570358+00:00",
+    "runtime_import_of_reference_for_desk_greeks": false,
+    "delta_repo_crr": {
+      "available": true,
+      "n_cases": 20,
+      "max_price_rel_diff": 0.002733245369002603,
+      "max_delta_abs_diff": 0.0031083376729257317,
+      "tolerance_price_rel": 0.01,
+      "tolerance_delta": 0.02,
+      "passed": true,
+      "rows": [
+        {
+          "strike": 520.0,
+          "call": true,
+          "american": false,
+          "price_rel_diff": 0.00012007114267612184,
+          "delta_abs_diff": 0.001185210637587919
+        },
+        {
+          "strike": 520.0,
+          "call": true,
+          "american": true,
+          "price_rel_diff": 0.00012007114267721655,
+          "delta_abs_diff": 0.0011852106375835891
+        },
+        {
+          "strike": 520.0,
+          "call": false,
+          "american": false,
+          "price_rel_diff": 0.0008337122892863359,
+          "delta_abs_diff": 0.0011852106375760119
+        },
+        {
+          "strike": 520.0,
+          "call": false,
+          "american": true,
+          "price_rel_diff": 0.0008337122892833749,
+          "delta_abs_diff": 0.0011852106375773164
+        },
+        {
+          "strike": 560.0,
+          "call": true,
+          "american": false,
+          "price_rel_diff": 0.0002711496040837615,
+          "delta_abs_diff": 0.0031083376729150736
+        },
+        {
+          "strike": 560.0,
+          "call": true,
+          "american": true,
+          "price_rel_diff": 0.0002711496040837614,
+          "delta_abs_diff": 0.0031083376729154066
+        },
+        {
+          "strike": 560.0,
+          "call": false,
+          "american": false,
+          "price_rel_diff": 0.0003919629402397801,
+          "delta_abs_diff": 0.0031083376729257317
+        },
+        {
+          "strike": 560.0,
+          "call": false,
+          "american": true,
+          "price_rel_diff": 0.00039196294024072776,
+          "delta_abs_diff": 0.003108337672925676
+        },
+        {
+          "strike": 570.0,
+          "call": true,
+          "american": false,
+          "price_rel_diff": 0.0008287743441112937,
+          "delta_abs_diff": 5.660632213044803e-05
+        },
+        {
+          "strike": 570.0,
+          "call": true,
+          "american": true,
+          "price_rel_diff": 0.0008287743441071452,
+          "delta_abs_diff": 5.660632213533301e-05
+        },
+        {
+          "strike": 570.0,
+          "call": false,
+          "american": false,
+          "price_rel_diff": 0.000828774344109738,
+          "delta_abs_diff": 5.660632215126471e-05
+        },
+        {
+          "strike": 570.0,
+          "call": false,
+          "american": true,
+          "price_rel_diff": 0.0008287743441145301,
+          "delta_abs_diff": 5.6606322154428845e-05
+        },
+        {
+          "strike": 600.0,
+          "call": true,
+          "american": false,
+          "price_rel_diff": 0.0002337079064932415,
+          "delta_abs_diff": 0.0026785899290696635
+        },
+        {
+          "strike": 600.0,
+          "call": true,
+          "american": true,
+          "price_rel_diff": 0.0002337079064884628,
+          "delta_abs_diff": 0.002678589929072439
+        },
+        {
+          "strike": 600.0,
+          "call": false,
+          "american": false,
+          "price_rel_diff": 7.999433039071791e-05,
+          "delta_abs_diff": 0.0026785899290553417
+        },
+        {
+          "strike": 600.0,
+          "call": false,
+          "american": true,
+          "price_rel_diff": 7.999433039601391e-05,
+          "delta_abs_diff": 0.002678589929046682
+        },
+        {
+          "strike": 650.0,
+          "call": true,
+          "american": false,
+          "price_rel_diff": 0.0027332453690015607,
+          "delta_abs_diff": 0.0002208926648216425
+        },
+        {
+          "strike": 650.0,
+          "call": true,
+          "american": true,
+          "price_rel_diff": 0.002733245369002603,
+          "delta_abs_diff": 0.0002208926648211984
+        },
+        {
+          "strike": 650.0,
+          "call": false,
+          "american": false,
+          "price_rel_diff": 0.00016419662735884583,
+          "delta_abs_diff": 0.00022089266482061554
+        },
+        {
+          "strike": 650.0,
+          "call": false,
+          "american": true,
+          "price_rel_diff": 0.00016419662735450385,
+          "delta_abs_diff": 0.00022089266484059955
+        }
+      ]
+    },
+    "optionlab_leg_aggregation": {
+      "available": true,
+      "price_abs_diff": 7.105427357601002e-15,
+      "delta_abs_diff": 2.220446049250313e-16,
+      "tolerance": 1e-06,
+      "passed": true,
+      "legs": [
+        {
+          "strike": 540.0,
+          "type": "call",
+          "optionlab_price": 50.057714278570245,
+          "black76_price": 50.057714278570245
+        },
+        {
+          "strike": 570.0,
+          "type": "call",
+          "optionlab_price": 33.907651410312496,
+          "black76_price": 33.90765141031252
+        },
+        {
+          "strike": 590.0,
+          "type": "put",
+          "optionlab_price": 45.358699214919625,
+          "black76_price": 45.3586992149196
+        },
+        {
+          "strike": 560.0,
+          "type": "put",
+          "optionlab_price": 28.868420016666363,
+          "black76_price": 28.868420016666338
+        }
+      ],
+      "licence_note": "GPL-3.0 reference executed read-only for ex-post test only"
+    },
+    "bumped_surface_vs_black76_closed_form": {
+      "passed": true,
+      "comparison": {
+        "delta": {
+          "ours": 0.5271838532328712,
+          "ref": 0.5272497868683732,
+          "abs_diff": 6.593363550200237e-05
+        },
+        "gamma": {
+          "ours": 0.0046281310735082955,
+          "ref": 0.004629680558030493,
+          "abs_diff": 1.549484522197532e-06
+        },
+        "vega": {
+          "ours": 1.1281348331112717,
+          "ref": 1.1281374078002668,
+          "abs_diff": 2.574688995116148e-06
+        },
+        "theta": {
+          "ours": -0.18359188563274031,
+          "ref": -0.18358929166459048,
+          "abs_diff": 2.593968149833259e-06
+        },
+        "vanna": {
+          "ours": 0.09917986245458434,
+          "ref": 0.09895943090317845,
+          "abs_diff": 0.00022043155140588633
+        },
+        "vomma": {
+          "ours": -2.115239789262091,
+          "ref": -2.1147883444427857,
+          "abs_diff": 0.00045144481930536884
+        }
+      },
+      "experimental_fields_excluded_from_release_gate": [
+        "vanna",
+        "charm",
+        "vomma",
+        "speed",
+        "zoma"
+      ]
+    },
+    "option_greeks_repo": {
+      "available": true,
+      "functions_extracted": [
+        "normal_cdf",
+        "bse_delta"
+      ],
+      "has_zomma_formula": false,
+      "notebook_inline_only_formulas": [
+        "speed",
+        "vomma",
+        "charm",
+        "vanna"
+      ],
+      "observation": "Formulas are inline loop expressions rather than callable Greek functions; inline vanna/charm expressions differ from standard Black-Scholes derivatives in spot checks, so they are reported as suspect references rather than desk sources",
+      "desk_greeks_source": "bumped own fitted surface only",
+      "bse_delta_sample_output": [
+        0.5576275455577764,
+        0.48730787620219956,
+        0.14495689014324226,
+        -0.03181980515339464
+      ],
+      "sample_spot_check": {
+        "notebook_inline_vanna_literal": -0.08238202923821487,
+        "textbook_vanna_reference": 0.0497464188154974,
+        "abs_difference": 0.13212844805371227,
+        "verdict": "notebook inline expression not used for desk greeks"
+      }
+    },
+    "overall_core_passed": true,
+    "compute_ms": 1703.3925790001376,
+    "artifact": {
+      "kind": "cross_check",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/expost/cross_check/cross_check_9f1c90d8f2033a208d6f.json",
+      "sha256": "9f1c90d8f2033a208d6f93ae4d091b7196ef603b33330d5a4d2a32f55a862683",
+      "run_id": null
+    }
+  },
+  "private_benchmark": {
+    "as_of": "2026-12-26T16:33:08.381349+00:00",
+    "immutable_records_written": [
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_685584ac98da6836cf34.json",
+        "sha256": "685584ac98da6836cf34cc1dcbc6bb124c2226ba22f504fd8407e71240d75666",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_f4f64f8e93bf854671a6.json",
+        "sha256": "f4f64f8e93bf854671a684562c6c7dffb9757834a08cec88ba009d1822ac1a63",
+        "run_id": "84c2ce4eb9f74751"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_621cf705c1d827f3dd98.json",
+        "sha256": "621cf705c1d827f3dd98fd56bcc782afbaedf45ede7417b32c59051bc722c683",
+        "run_id": "84c2ce4eb9f74751"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_8fecf3a8cb9e148fdc07.json",
+        "sha256": "8fecf3a8cb9e148fdc07c3399b9d5a9c792b6ac1a795aeb6c749d48b6b6891a3",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_7f1cda345dbde1230723.json",
+        "sha256": "7f1cda345dbde123072309cc78c5116a5a73588b2918ebdfdc83dc834f4da8e5",
+        "run_id": "67320342c1d24642"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_f92955f14b53074f2aa1.json",
+        "sha256": "f92955f14b53074f2aa1d6ac783828b4ada1625302cd030bc9ad6ce1409de305",
+        "run_id": "67320342c1d24642"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_c1e8dd5d5da66f097f2c.json",
+        "sha256": "c1e8dd5d5da66f097f2c941af9d92d71f87e9e576affb020e4fa7cb088b011b8",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_0b48a37ef9e88cd585ca.json",
+        "sha256": "0b48a37ef9e88cd585ca91619add3e6497a6da7284cc74068d2ef4d791626422",
+        "run_id": "5151351b33dc4271"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_cc6d360924a3b832830c.json",
+        "sha256": "cc6d360924a3b832830c5070484d5ea1dd777b7b437d1661d6c02de679bc69a1",
+        "run_id": "5151351b33dc4271"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_3d10bfa31fcc8a0da551.json",
+        "sha256": "3d10bfa31fcc8a0da5517eaf7acf1847ded459ea06ec4d17ecf38209e4702027",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_f01676ec1a4ac250dd13.json",
+        "sha256": "f01676ec1a4ac250dd1392ce1acea17ad40051466ee72a0059cee7b735f01a59",
+        "run_id": "35969ebc397b4d73"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_83c32a7e44356fcd6bdf.json",
+        "sha256": "83c32a7e44356fcd6bdfd680bccdeb4f7c9ce70e99f506b4e29d73725751a084",
+        "run_id": "35969ebc397b4d73"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_79d0fc6f3a41aed80452.json",
+        "sha256": "79d0fc6f3a41aed8045280fac4d3a1d4f5e376aff4ef1b33e62a092c8ff8f6d7",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_850fdd9632c7085ab15f.json",
+        "sha256": "850fdd9632c7085ab15fb6efe018f7bdd0c3e047ec73466a0cda53cfd2792991",
+        "run_id": "1380f5fa41ff405c"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_201d2c6c142087493659.json",
+        "sha256": "201d2c6c1420874936591907c150e54e4934d466944d6599209d661c73c5f63d",
+        "run_id": "1380f5fa41ff405c"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_c3c8708062e16c290330.json",
+        "sha256": "c3c8708062e16c290330e0557aac1f0d80ae14c300b4146ce00d4129137ca8c9",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_784db3207525c967e591.json",
+        "sha256": "784db3207525c967e591dc4abf8a9d5da55f632611eaa9a9a70abbb17de52f16",
+        "run_id": "d8249e8188214cf2"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_4970b652b18582ebd7bd.json",
+        "sha256": "4970b652b18582ebd7bd0be985c799ee73a09c1373aa1fa549dc9cbe2cbc9214",
+        "run_id": "d8249e8188214cf2"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_3888e8a9e12e8fed51ff.json",
+        "sha256": "3888e8a9e12e8fed51ffd78c30fef10165653b35c6f09d6133ec4672c52a1bc5",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_9b1623b096b142ecc76e.json",
+        "sha256": "9b1623b096b142ecc76ee78ac7e55a585c12b8331f82a158afed76dd98f21b9f",
+        "run_id": "306fc47e53654131"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_b42ec8e41aff6b9e3557.json",
+        "sha256": "b42ec8e41aff6b9e355708db91cabce684e7154b098a2b0cd91b1b0b2e73a8d7",
+        "run_id": "306fc47e53654131"
+      },
+      {
+        "kind": "cases",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_21dabfa416246ca00dda.json",
+        "sha256": "21dabfa416246ca00ddaa5f5d5376ba0f4a852581069c485d785924151ab7dc5",
+        "run_id": null
+      },
+      {
+        "kind": "runs",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_3d56892ede188acaa451.json",
+        "sha256": "3d56892ede188acaa451514d5498e344b3cfca6391a2a5ed406c9141b7d5dd7d",
+        "run_id": "2f892569bef84dbe"
+      },
+      {
+        "kind": "results",
+        "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_a29ebbbe8f20ff7a5e2d.json",
+        "sha256": "a29ebbbe8f20ff7a5e2d72178fdaebf6103c05323fe4a4765888e68b578be3fa",
+        "run_id": "2f892569bef84dbe"
+      }
+    ],
+    "records_count": 24,
+    "seed_case": {
+      "case_id": "seed_sc2704_20261217",
+      "series": "SC2704",
+      "listing_date": "2026-12-18",
+      "as_of": "2026-12-17T23:15:00+08:00",
+      "predicted_iv_pct": 42.75214272719923,
+      "known_first_settle_iv_pct": 44.9919,
+      "abs_error_vol_points": 2.239757272800773,
+      "interval_covered": true,
+      "score": 1.0,
+      "passed": true,
+      "human_reviewer_label_status": "pending_human_label",
+      "preserved_from_frozen_seed_record": true
+    },
+    "human_review_burden": "Reviewer labels are explicit; generated seed labels are marked pending human review"
+  },
+  "stress": {
+    "as_of": "2026-12-26T16:33:08.515704+00:00",
+    "cases": [
+      {
+        "case": "2020 crude collapse analogue",
+        "spot_shock": -0.5,
+        "vol_shift_points": 25.0,
+        "straddle_pnl": 192.62166489704663,
+        "crash_put_pnl": 140.81174801174498,
+        "executed": true,
+        "risk_note": "Short put wing stress can exceed initial margin assumptions; frozen limit-locked surfaces would prevent live recalibration"
+      },
+      {
+        "case": "expiry week pinning",
+        "strikes": [
+          547.1,
+          567.1,
+          587.1
+        ],
+        "gammas": [
+          0.006453722043455102,
+          0.00706900235146435,
+          0.006635208185812559
+        ],
+        "executed": true,
+        "pinning_ratio_atm_to_wing": 1.0953372803889534
+      },
+      {
+        "case": "auto exercise at settlement",
+        "settlement_price": 570.0,
+        "conversions": [
+          {
+            "symbol": "C560",
+            "exercised_at_settlement": true,
+            "futures_lots_created": 3,
+            "futures_entry_price": 570.0,
+            "post_exercise_futures_pnl_to_next": 45.0
+          },
+          {
+            "symbol": "P560",
+            "exercised_at_settlement": false,
+            "futures_lots_created": 0.0,
+            "futures_entry_price": null,
+            "post_exercise_futures_pnl_to_next": 0.0
+          },
+          {
+            "symbol": "C580",
+            "exercised_at_settlement": false,
+            "futures_lots_created": 0.0,
+            "futures_entry_price": null,
+            "post_exercise_futures_pnl_to_next": 0.0
+          }
+        ],
+        "remaining_option_positions": 0,
+        "net_futures_position_lots": 3.0,
+        "executed": true,
+        "governance": "Exercise creates futures legs at settlement price; desk must track margin and hedge delta immediately"
+      },
+      {
+        "case": "holiday gap",
+        "pre_holiday_date": "2026-02-13",
+        "expiry": "2026-03-10",
+        "session_based_T": 0.04526748971193416,
+        "naive_calendar_days": 25,
+        "T_meta": {
+          "status": "OK",
+          "sessions_remaining": 11.0
+        },
+        "next_trading_day_after_holiday_eve_2026_02_13": "2026-02-16",
+        "night_suppressed_2026_02_13": true,
+        "executed": true
+      },
+      {
+        "case": "fast market delayed feed staleness",
+        "surface_unchanged": true,
+        "health_level": "red",
+        "staleness_badge_flag": true,
+        "passed": true
+      }
+    ],
+    "passed_all_scheduled_checks_executed": true,
+    "artifact": {
+      "kind": "stress",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/expost/stress/stress_0a21c0f1b73909f9d5bd.json",
+      "sha256": "0a21c0f1b73909f9d5bd9ce0d92b83d37e7973d041927346bb8133ff4f894d03",
+      "run_id": null
+    }
+  },
+  "pareto": {
+    "as_of": "2026-12-26T16:33:09.113521+00:00",
+    "configs": [
+      {
+        "config": "lr201_restarts2",
+        "fit_time_ms": 62.84266599959665,
+        "max_slice_rmse_vol": 0.04222056241154468,
+        "mean_rmse_vol": 0.014726496789198044,
+        "mean_fit_ms_state": 43.700598000214086,
+        "cycle_budget_ok": true,
+        "fit_budget_ok": true,
+        "rejected_roots": 0,
+        "on_pareto_frontier": true,
+        "near_best_balanced_pass": true
+      },
+      {
+        "config": "lr301_restarts3",
+        "fit_time_ms": 81.13138499993511,
+        "max_slice_rmse_vol": 0.04222088975251816,
+        "mean_rmse_vol": 0.0147265785788691,
+        "mean_fit_ms_state": 61.94924600004015,
+        "cycle_budget_ok": true,
+        "fit_budget_ok": true,
+        "rejected_roots": 0,
+        "on_pareto_frontier": false,
+        "near_best_balanced_pass": false
+      },
+      {
+        "config": "lr201_restarts1",
+        "fit_time_ms": 50.516817000243464,
+        "max_slice_rmse_vol": 0.042220695993830284,
+        "mean_rmse_vol": 0.014726539203210378,
+        "mean_fit_ms_state": 31.491228000049887,
+        "cycle_budget_ok": true,
+        "fit_budget_ok": true,
+        "rejected_roots": 0,
+        "on_pareto_frontier": true,
+        "near_best_balanced_pass": true
+      }
+    ],
+    "pareto_frontier": [
+      "lr201_restarts2",
+      "lr201_restarts1"
+    ],
+    "scorecard_speed_metrics": {
+      "fit_budget_ms": 15000,
+      "full_cycle_budget_s": 240,
+      "panel_paint_ms": 16,
+      "panel_paint_status": "Measured by Windows desktop client telemetry; not measured in Linux engine process"
+    }
+  },
+  "tests": {
+    "python_pytest": {
+      "passed": 16,
+      "failed": 0,
+      "python": "3.11.11",
+      "deprecation_warnings_as_errors": true
+    },
+    "csharp_protocol_self_test": {
+      "passed": 15,
+      "failed": 0,
+      "initial_state_json_parse_p95_ms": 7.28,
+      "parse_budget_ms": 2000
+    },
+    "guide_drift_gate": {
+      "ok": true,
+      "drift": [],
+      "expected_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224",
+      "guide_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224"
+    }
+  },
+  "speed_budgets": {
+    "fit_budget_ms": 15000,
+    "per_product_cycle_s_max_observed": 19.074598923000394,
+    "per_product_budget_s": 25,
+    "full_cycle_s_observed": 108.01998916100001,
+    "full_cycle_budget_s": 240,
+    "cold_start_budget_ms": 2000,
+    "cold_start_native_windows_status": "delegated_to_windows_ci_smoke",
+    "panel_paint_budget_ms": 16,
+    "panel_paint_native_status": "unmeasured_on_linux_builder_reported_via_windows_telemetry"
+  },
+  "release_checklists": {
+    "baseline_automated": "PASS",
+    "baseline_human_signoff": "PENDING",
+    "complexity_expansion": "PASS",
+    "guide_drift": "PASS",
+    "cross_checks_core": "PASS",
+    "stress_suite": "PASS",
+    "pareto_balanced": "PASS",
+    "autoresearch_sandbox": "IMPLEMENTED_DISABLED_BY_DEFAULT",
+    "windows_native_gui_execution": "NOT_RUN_ON_LINUX_BUILDER_WINDOWS_CI_READY",
+    "github_push": "BLOCKED_PLUGIN_SERVER_FAILED_AND_NO_TARGET_REPO"
+  },
+  "honest_gaps_count": 15,
+  "honest_gaps_ledger": "docs/HONEST_GAPS_LEDGER.md",
+  "code_digest_current": "7df6a76f3f3a02b5dc6503258ee84199b16b19246785e1cdd2b3255d0cd3e44d"
+}

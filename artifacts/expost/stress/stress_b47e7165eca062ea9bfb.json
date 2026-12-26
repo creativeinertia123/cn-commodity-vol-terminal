@@ -1,0 +1,82 @@
+{
+  "as_of": "2026-12-26T15:55:31.939363+00:00",
+  "cases": [
+    {
+      "case": "2020 crude collapse analogue",
+      "spot_shock": -0.5,
+      "vol_shift_points": 25.0,
+      "straddle_pnl": 191.88048092892353,
+      "crash_put_pnl": 140.74092033215427,
+      "executed": true,
+      "risk_note": "Short put wing stress can exceed initial margin assumptions; frozen limit-locked surfaces would prevent live recalibration"
+    },
+    {
+      "case": "expiry week pinning",
+      "strikes": [
+        547.1,
+        567.1,
+        587.1
+      ],
+      "gammas": [
+        0.006672408030565359,
+        0.007338508579318964,
+        0.0068614045379999655
+      ],
+      "executed": true,
+      "pinning_ratio_atm_to_wing": 1.09982910902665
+    },
+    {
+      "case": "auto exercise at settlement",
+      "settlement_price": 570.0,
+      "conversions": [
+        {
+          "symbol": "C560",
+          "exercised_at_settlement": true,
+          "futures_lots_created": 3,
+          "futures_entry_price": 570.0,
+          "post_exercise_futures_pnl_to_next": 45.0
+        },
+        {
+          "symbol": "P560",
+          "exercised_at_settlement": false,
+          "futures_lots_created": 0.0,
+          "futures_entry_price": null,
+          "post_exercise_futures_pnl_to_next": 0.0
+        },
+        {
+          "symbol": "C580",
+          "exercised_at_settlement": false,
+          "futures_lots_created": 0.0,
+          "futures_entry_price": null,
+          "post_exercise_futures_pnl_to_next": 0.0
+        }
+      ],
+      "remaining_option_positions": 0,
+      "net_futures_position_lots": 3.0,
+      "executed": true,
+      "governance": "Exercise creates futures legs at settlement price; desk must track margin and hedge delta immediately"
+    },
+    {
+      "case": "holiday gap",
+      "pre_holiday_date": "2026-02-13",
+      "expiry": "2026-03-10",
+      "session_based_T": 0.04526748971193416,
+      "naive_calendar_days": 25,
+      "T_meta": {
+        "status": "OK",
+        "sessions_remaining": 11.0
+      },
+      "next_trading_day_after_holiday_eve_2026_02_13": "2026-02-16",
+      "night_suppressed_2026_02_13": true,
+      "executed": true
+    },
+    {
+      "case": "fast market delayed feed staleness",
+      "surface_unchanged": true,
+      "health_level": "red",
+      "staleness_badge_flag": true,
+      "passed": true
+    }
+  ],
+  "passed_all_scheduled_checks_executed": true
+}

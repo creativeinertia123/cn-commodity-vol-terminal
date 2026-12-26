@@ -1,0 +1,104 @@
+name: cnvol-ci-and-windows-terminal
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python-and-protocol-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.9'
+      - name: Install pinned engine dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Materialise read-only reference checkouts
+        run: python scripts/fetch_reference_repos.py
+      - name: Guide release gate and Python tests
+        run: |
+          python -m cnvol.cli guide-check
+          python -m pytest tests --junitxml=pytest-junit.xml
+      - name: Ex-post cross-checks stress and Pareto benchmark
+        run: |
+          python -m cnvol.cli ex-post --skip-network-seed
+      - name: Live exchange baseline and expansion smoke (egress dependent)
+        continue-on-error: true
+        run: |
+          python -m cnvol.cli baseline --as-of 2026-12-25T23:15:00+08:00 --mode eod
+          python -m cnvol.cli review-baseline --reviewer "CI automated release check" --approve
+          python -m cnvol.cli run-once --mode auto
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-test-and-scorecard-artifacts
+          path: |
+            pytest-junit.xml
+            artifacts/baseline
+            artifacts/expost
+
+  windows-native-build-and-smoke:
+    runs-on: windows-latest
+    needs: python-and-protocol-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.9'
+
+      - name: C# protocol tests on Windows
+        run: dotnet run --project desktop/tools/ProtocolSelfTest -c Release
+
+      - name: Publish self-contained native terminal exe
+        run: dotnet publish desktop/CnVolTerminal/CnVolTerminal.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/terminal
+
+      - name: Build Windows Python runtime and engine app payload
+        shell: powershell
+        run: |
+          Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/python/3.11.9/python.3.11.9.nupkg" -OutFile python311.nupkg
+          Expand-Archive python311.nupkg -DestinationPath python_pkg -Force
+          Copy-Item -Recurse python_pkg/tools build_runtime -Force
+          python -m pip install --no-cache-dir --target build_runtime/Lib/site-packages --only-binary=:all: --platform win_amd64 --python-version 3.11 --implementation cp --abi cp311 numpy==1.26.4 scipy==1.13.0 pandas==2.2.2 numba==0.59.1 rocket-fft==0.2.5 importlib-metadata==7.1.0 pricelib==1.1.1 pyarrow==17.0.0 websockets==16.0.0 requests tzdata akshare==1.20.97
+          # Assemble into a clean bundle directory with cross-installed Windows wheels.
+          python scripts/assemble_windows_bundle.py --runtime-dir build_runtime --terminal-dir publish/terminal --work-dir build/bundle_work --zip-out build/combined.zip
+          python scripts/package_split_bundle.py --bundle-dir build/bundle_work/CommodityVolTerminal_Windows --out-dir dist
+
+      - name: Native Windows WebSocket and GUI cold-start smoke test
+        shell: powershell
+        run: |
+          $b = "build/bundle_work/CommodityVolTerminal_Windows"
+          $proc = Start-Process -FilePath "$b/runtime/python.exe" -ArgumentList "-m","cnvol.cli","serve","--host","127.0.0.1","--port","8765","--no-scheduler" -WorkingDirectory "$b/app" -PassThru
+          try {
+            Start-Sleep -Seconds 5
+            $env:CNVOL_SMOKE_EXIT = "1"
+            $t = Start-Process -FilePath "$b/CommodityVolTerminal.exe" -WorkingDirectory $b -PassThru
+            if (-not $t.WaitForExit(20000)) { Stop-Process -Id $t.Id -Force; throw "Terminal smoke test timed out" }
+            if ($t.ExitCode -ne 0) { throw "Terminal exited with code $($t.ExitCode)" }
+            $tel = Get-Content "$env:LOCALAPPDATA/CnVolTerminal/telemetry.json" | ConvertFrom-Json
+            Write-Host "Measured Windows cold_start_ms = $($tel.cold_start_ms)"
+            if ([double]$tel.cold_start_ms -gt 2000) { throw "Cold start budget exceeded" }
+            Start-Sleep -Seconds 2
+            if (Test-Path "$b/app/state/desktop_telemetry.jsonl") { Write-Host "WebSocket desktop telemetry received by engine" }
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CommodityVolTerminal-Windows-x64-bundle
+          path: dist/*.zip
+      - name: Attach split bundle to tagged GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/CommodityVolTerminal_Windows_x64_Terminal.zip
+            dist/CommodityVolEngine_Windows_x64_Runtime.zip

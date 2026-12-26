@@ -1,0 +1,165 @@
+{
+  "as_of": "2026-12-26T16:33:08.381349+00:00",
+  "immutable_records_written": [
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_685584ac98da6836cf34.json",
+      "sha256": "685584ac98da6836cf34cc1dcbc6bb124c2226ba22f504fd8407e71240d75666",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_f4f64f8e93bf854671a6.json",
+      "sha256": "f4f64f8e93bf854671a684562c6c7dffb9757834a08cec88ba009d1822ac1a63",
+      "run_id": "84c2ce4eb9f74751"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_621cf705c1d827f3dd98.json",
+      "sha256": "621cf705c1d827f3dd98fd56bcc782afbaedf45ede7417b32c59051bc722c683",
+      "run_id": "84c2ce4eb9f74751"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_8fecf3a8cb9e148fdc07.json",
+      "sha256": "8fecf3a8cb9e148fdc07c3399b9d5a9c792b6ac1a795aeb6c749d48b6b6891a3",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_7f1cda345dbde1230723.json",
+      "sha256": "7f1cda345dbde123072309cc78c5116a5a73588b2918ebdfdc83dc834f4da8e5",
+      "run_id": "67320342c1d24642"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_f92955f14b53074f2aa1.json",
+      "sha256": "f92955f14b53074f2aa1d6ac783828b4ada1625302cd030bc9ad6ce1409de305",
+      "run_id": "67320342c1d24642"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_c1e8dd5d5da66f097f2c.json",
+      "sha256": "c1e8dd5d5da66f097f2c941af9d92d71f87e9e576affb020e4fa7cb088b011b8",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_0b48a37ef9e88cd585ca.json",
+      "sha256": "0b48a37ef9e88cd585ca91619add3e6497a6da7284cc74068d2ef4d791626422",
+      "run_id": "5151351b33dc4271"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_cc6d360924a3b832830c.json",
+      "sha256": "cc6d360924a3b832830c5070484d5ea1dd777b7b437d1661d6c02de679bc69a1",
+      "run_id": "5151351b33dc4271"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_3d10bfa31fcc8a0da551.json",
+      "sha256": "3d10bfa31fcc8a0da5517eaf7acf1847ded459ea06ec4d17ecf38209e4702027",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_f01676ec1a4ac250dd13.json",
+      "sha256": "f01676ec1a4ac250dd1392ce1acea17ad40051466ee72a0059cee7b735f01a59",
+      "run_id": "35969ebc397b4d73"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_83c32a7e44356fcd6bdf.json",
+      "sha256": "83c32a7e44356fcd6bdfd680bccdeb4f7c9ce70e99f506b4e29d73725751a084",
+      "run_id": "35969ebc397b4d73"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_79d0fc6f3a41aed80452.json",
+      "sha256": "79d0fc6f3a41aed8045280fac4d3a1d4f5e376aff4ef1b33e62a092c8ff8f6d7",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_850fdd9632c7085ab15f.json",
+      "sha256": "850fdd9632c7085ab15fb6efe018f7bdd0c3e047ec73466a0cda53cfd2792991",
+      "run_id": "1380f5fa41ff405c"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_201d2c6c142087493659.json",
+      "sha256": "201d2c6c1420874936591907c150e54e4934d466944d6599209d661c73c5f63d",
+      "run_id": "1380f5fa41ff405c"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_c3c8708062e16c290330.json",
+      "sha256": "c3c8708062e16c290330e0557aac1f0d80ae14c300b4146ce00d4129137ca8c9",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_784db3207525c967e591.json",
+      "sha256": "784db3207525c967e591dc4abf8a9d5da55f632611eaa9a9a70abbb17de52f16",
+      "run_id": "d8249e8188214cf2"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_4970b652b18582ebd7bd.json",
+      "sha256": "4970b652b18582ebd7bd0be985c799ee73a09c1373aa1fa549dc9cbe2cbc9214",
+      "run_id": "d8249e8188214cf2"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_3888e8a9e12e8fed51ff.json",
+      "sha256": "3888e8a9e12e8fed51ffd78c30fef10165653b35c6f09d6133ec4672c52a1bc5",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_9b1623b096b142ecc76e.json",
+      "sha256": "9b1623b096b142ecc76ee78ac7e55a585c12b8331f82a158afed76dd98f21b9f",
+      "run_id": "306fc47e53654131"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_b42ec8e41aff6b9e3557.json",
+      "sha256": "b42ec8e41aff6b9e355708db91cabce684e7154b098a2b0cd91b1b0b2e73a8d7",
+      "run_id": "306fc47e53654131"
+    },
+    {
+      "kind": "cases",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/cases/cases_21dabfa416246ca00dda.json",
+      "sha256": "21dabfa416246ca00ddaa5f5d5376ba0f4a852581069c485d785924151ab7dc5",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/runs/runs_3d56892ede188acaa451.json",
+      "sha256": "3d56892ede188acaa451514d5498e344b3cfca6391a2a5ed406c9141b7d5dd7d",
+      "run_id": "2f892569bef84dbe"
+    },
+    {
+      "kind": "results",
+      "path": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/private_benchmark/results/results_a29ebbbe8f20ff7a5e2d.json",
+      "sha256": "a29ebbbe8f20ff7a5e2d72178fdaebf6103c05323fe4a4765888e68b578be3fa",
+      "run_id": "2f892569bef84dbe"
+    }
+  ],
+  "records_count": 24,
+  "seed_case": {
+    "case_id": "seed_sc2704_20261217",
+    "series": "SC2704",
+    "listing_date": "2026-12-18",
+    "as_of": "2026-12-17T23:15:00+08:00",
+    "predicted_iv_pct": 42.75214272719923,
+    "known_first_settle_iv_pct": 44.9919,
+    "abs_error_vol_points": 2.239757272800773,
+    "interval_covered": true,
+    "score": 1.0,
+    "passed": true,
+    "human_reviewer_label_status": "pending_human_label",
+    "preserved_from_frozen_seed_record": true
+  },
+  "human_review_burden": "Reviewer labels are explicit; generated seed labels are marked pending human review"
+}

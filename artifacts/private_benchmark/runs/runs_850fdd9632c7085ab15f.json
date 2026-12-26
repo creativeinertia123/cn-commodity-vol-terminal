@@ -1,0 +1,101 @@
+{
+  "run_id": "1380f5fa41ff405c",
+  "case_id": "real_1380f5fa41ff405c",
+  "trace_artifact": {
+    "cleaned_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/cleaned/PP_2026-12-27_84ddc42bf94954d2.parquet",
+    "cleaned_sha256": "84ddc42bf94954d2ee789d4c6f3ee5cd66d55705a67e8051a2c3a1ce6a7ff525",
+    "raw_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/raw/PP_2026-12-27_7171ca6b08663f2c.parquet",
+    "raw_sha256": "7171ca6b08663f2c470110f40e33e59cb8ff43547188e703132872e1796d0b47"
+  },
+  "tool_calls": [
+    {
+      "attempt": 1,
+      "error": "DceBlockedError: API Error: 大连商品交易所网站（dce.com.cn）对程序访问启用了反爬虫验证，请求被拒绝（HTTP 412），大商所相关接口暂时无法获取数据。大商所合约的成交持仓排名可改用 ak.futures_hold_pos_sina(symbol=\"多单持仓\", contract=\"M2701\", date=\"20261104\")，按单个合约查询。 (Status code: 412)",
+      "ok": false,
+      "tool": "akshare.option_hist_dce"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 277.71687507629395,
+      "ok": true,
+      "tool": "sina.option_series_page"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 23.225069046020508,
+      "ok": true,
+      "tool": "sina.option_chain_json"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 29.566049575805664,
+      "ok": true,
+      "tool": "sina.option_chain_json"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 32.02104568481445,
+      "ok": true,
+      "tool": "sina.option_chain_json"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 34.38520431518555,
+      "ok": true,
+      "tool": "sina.option_chain_json"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 165.5580997467041,
+      "ok": true,
+      "tool": "a_stock_data.futures_realtime"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 35.58516502380371,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 21.708011627197266,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 20.521163940429688,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 21.927833557128906,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 126.12104415893555,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 115.96989631652832,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    }
+  ],
+  "latency_s": 5.644770302999859,
+  "cost_currency": 0.0,
+  "tokens": 0,
+  "versions": {
+    "engine": "1.0.0",
+    "harness": "1.0.0",
+    "model": "1.0.0",
+    "prompt": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "failure_class": null
+}

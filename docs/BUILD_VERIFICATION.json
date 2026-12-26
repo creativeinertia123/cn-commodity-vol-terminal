@@ -1,0 +1,70 @@
+{
+  "verified_at_utc": "2026-12-26T16:42:04.434920+00:00",
+  "code_digest": "7df6a76f3f3a02b5dc6503258ee84199b16b19246785e1cdd2b3255d0cd3e44d",
+  "python_tests": {
+    "passed": 16,
+    "failed": 0,
+    "deprecation_warnings_as_errors": true,
+    "interpreter": "Python 3.11.11 (/tmp/py311)"
+  },
+  "csharp_protocol_tests": {
+    "passed": 15,
+    "failed": 0,
+    "initial_state_parse_p95_ms": 7.28,
+    "budget_ms": 2000
+  },
+  "guide_check": {
+    "ok": true,
+    "content_sha256": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224"
+  },
+  "windows_executable": {
+    "pe_format": "PE32+ executable (GUI) x86-64, for MS Windows",
+    "dotnet_target": "net8.0-windows self-contained single file",
+    "windows_native_execution_tested": false,
+    "windows_native_execution_note": "Cross-compiled on Linux; GitHub Actions windows-latest smoke workflow included and validated syntactically",
+    "sha256": "84d6c804b235e45aba4af3e139b35093f6de02f455852b337de64fe8f115d52e"
+  },
+  "windows_python_runtime": {
+    "version": "3.11.9",
+    "python_exe_sha256": "5f7b89a612c9b8af1d6456cdfcd1dbe5ca630849e79aebced9bee9a6694952ec",
+    "windows_pyd_count": 251,
+    "linux_so_count": 0,
+    "all_pyd_checked_pe32_plus": true,
+    "pricelib_pin": "1.1.1",
+    "numpy_pin": "1.26.4",
+    "pyarrow_pin": "17.0.0"
+  },
+  "zip_integrity": {
+    "terminal_zip_unzip_t": "No errors detected in compressed data",
+    "runtime_zip_unzip_t": "No errors detected in compressed data",
+    "evidence_zip_entries": 291,
+    "evidence_zip_testzip_bad": null
+  },
+  "deliverables": {
+    "CommodityVolTerminal_Windows_x64_Terminal.zip": {
+      "bytes": 65456973,
+      "mb": 65.457,
+      "sha256": "f64e1c976ce5aad149c2c874d102d4c9b9d80016d6d7557c0e3ff1309a1d1d67"
+    },
+    "CommodityVolEngine_Windows_x64_Runtime.zip": {
+      "bytes": 172404080,
+      "mb": 172.404,
+      "sha256": "852658040fcf3bc948d1bc28be088a593fbb17905f27b1ec3cc438d4d91ed109"
+    },
+    "CommodityVolTerminal.exe": {
+      "bytes": 161788558,
+      "mb": 161.789,
+      "sha256": "84d6c804b235e45aba4af3e139b35093f6de02f455852b337de64fe8f115d52e"
+    },
+    "CnVolEvidence_And_Traces.zip": {
+      "bytes": 5365038,
+      "mb": 5.365,
+      "sha256": "7c447e17142c33f80c41076138b8cd6dc87d5cb3616cdc7f03d1bece19ee2db5"
+    }
+  },
+  "github_push": {
+    "performed": false,
+    "reason": "GitHub plugin MCP server failed to connect; no local git credentials and no target owner/repo supplied",
+    "local_commit_planned": true
+  }
+}

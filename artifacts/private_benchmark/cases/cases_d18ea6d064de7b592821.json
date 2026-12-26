@@ -1,0 +1,18 @@
+{
+  "case_id": "real_3b5bea5db3ff4917",
+  "source": "real_run_trace",
+  "task": {
+    "as_of": "2026-12-27T00:21:24.002582+08:00",
+    "decision": "Decide whether CU fitted volatility wings and spread signals merit desk review",
+    "evidence_rule": "as_of_available_sources_only_with_citations",
+    "prompt_version": "1.0.0",
+    "score_threshold": 0.8,
+    "task_id": "CU-20261227002124",
+    "universe": [
+      "CU"
+    ]
+  },
+  "as_of": "2026-12-27T00:21:24.002582+08:00",
+  "input_contract_hash": "37f55b1dff27ae332c70815e8e2391f02ad4754c69b5454d25486fb8660d3a0d",
+  "leakage_events_expected_zero": true
+}

@@ -1,0 +1,18 @@
+{
+  "case_id": "real_da4ea1244a184ede",
+  "source": "real_run_trace",
+  "task": {
+    "as_of": "2026-12-26T23:50:54.271953+08:00",
+    "decision": "Decide whether M fitted volatility wings and spread signals merit desk review",
+    "evidence_rule": "as_of_available_sources_only_with_citations",
+    "prompt_version": "1.0.0",
+    "score_threshold": 0.8,
+    "task_id": "M-20261226235054",
+    "universe": [
+      "M"
+    ]
+  },
+  "as_of": "2026-12-26T23:50:54.271953+08:00",
+  "input_contract_hash": "d43002121ef5b352cabfe84766f3ed3a60c689653ea34bfd1b4a4640c753c93a",
+  "leakage_events_expected_zero": true
+}

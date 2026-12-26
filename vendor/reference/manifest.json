@@ -1,0 +1,14 @@
+{
+  "policy": "Read-only cross-check checkouts materialised on demand by scripts/fetch_reference_repos.py into gitignored vendor/reference/.checkouts. Runtime and desk greeks never import them. Unlicensed repositories are not redistributed in the pushed tree.",
+  "repositories": [
+    {"name": "delta", "url": "https://github.com/ameyalambat128/delta.git", "commit": "13c1262a4a5215213ebe0c22be13e0fea47ebc0b", "licence": "NO_LICENSE_FILE_FOUND", "entry": "crr_american_option_pricing.py"},
+    {"name": "optionlab", "url": "https://github.com/rgaveiga/optionlab.git", "commit": "ea2fa69f754109c8ac8e3a7378c463dcf59648d2", "licence": "GPL-3.0", "entry": "optionlab"},
+    {"name": "OptionGreeks", "url": "https://github.com/AmirDehkordi/OptionGreeks.git", "commit": "a3278464d478353e14faf4e450e1fcfed9b36b57", "licence": "NO_LICENSE_FILE_FOUND", "entry": "Option_Greeks.ipynb", "scope_note": "Contains vanna, vomma, speed and charm; no zomma formula found"}
+  ],
+  "pricelib_reference_repo": {
+    "mirror": "https://github.com/jingmouren/gitee-lltech-pricelib",
+    "upstream": "https://gitee.com/lltech/pricelib",
+    "pypi_pin": "pricelib==1.1.1",
+    "licence": "Apache-2.0"
+  }
+}

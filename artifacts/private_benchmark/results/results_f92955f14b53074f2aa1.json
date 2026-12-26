@@ -1,0 +1,54 @@
+{
+  "run_id": "67320342c1d24642",
+  "final_output_summary": {
+    "fit_ms": 161.9534799997382,
+    "health": "amber",
+    "score": 0.73,
+    "slices": 5,
+    "validation": {
+      "basis": "contract_iv_vs_contract_iv",
+      "contract_level_iv_mad_diagnostic": null,
+      "delta_mad": null,
+      "delta_mad_tolerance": 0.12,
+      "exchange": "DCE",
+      "iv_mad_tolerance": 3.0,
+      "iv_mad_vol_points": null,
+      "n_delta_compared": 0,
+      "n_iv_compared": 0,
+      "passed": false,
+      "status": "source_unavailable"
+    }
+  },
+  "scorecard": {
+    "dimensions": {
+      "calibration_uncertainty": 1.0,
+      "cost_review": 1.0,
+      "evidence_quality": 1.0,
+      "latency": 1.0,
+      "pit_validity": 1.0,
+      "quality": 0.65,
+      "reproducibility": 1.0,
+      "risk_safety": 1.0,
+      "speed": 1.0,
+      "tool_call_validity": 1.0
+    },
+    "hard_gates_passed": true,
+    "passed": true,
+    "threshold": 0.8,
+    "weighted_score": 0.93,
+    "weights": {
+      "calibration_uncertainty": 0.1,
+      "cost_review": 0.05,
+      "evidence_quality": 0.1,
+      "latency": 0.05,
+      "pit_validity": 0.2,
+      "quality": 0.2,
+      "reproducibility": 0.05,
+      "risk_safety": 0.1,
+      "speed": 0.1,
+      "tool_call_validity": 0.05
+    }
+  },
+  "reviewer_label": "recorded_real_run_pending_human_label",
+  "failure_classes": []
+}

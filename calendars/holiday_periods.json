@@ -1,0 +1,49 @@
+{
+  "no_night_dates": [
+    {
+      "date": "2025-01-27",
+      "holiday": "春节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2026-02-13",
+      "holiday": "春节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2027-02-04",
+      "holiday": "春节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2025-04-30",
+      "holiday": "劳动节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2026-04-30",
+      "holiday": "劳动节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2027-04-30",
+      "holiday": "劳动节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2025-09-30",
+      "holiday": "国庆节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2026-09-30",
+      "holiday": "国庆节",
+      "source": "exchange holiday closure notice"
+    },
+    {
+      "date": "2027-09-30",
+      "holiday": "国庆节",
+      "source": "exchange holiday closure notice"
+    }
+  ]
+}

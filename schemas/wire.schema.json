@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnvol.local/schemas/wire-1.0.0.json",
+  "title": "WebSocket client message",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": {"enum": ["hello", "subscribe", "command", "ticker", "spread_save", "spread_recall", "dismiss_trade", "drilldown", "ping"]},
+    "client_version": {"type": "string"},
+    "panels": {"type": "array", "items": {"type": "string"}},
+    "products": {"type": "array", "items": {"type": "string"}},
+    "action": {"type": "string"},
+    "value": {"type": "string"},
+    "product": {"type": "string"},
+    "expiry": {"type": "string"},
+    "seq": {"type": "integer"}
+  },
+  "additionalProperties": true
+}

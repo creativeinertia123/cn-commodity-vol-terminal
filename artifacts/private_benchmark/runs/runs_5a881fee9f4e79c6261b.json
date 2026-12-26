@@ -1,0 +1,119 @@
+{
+  "run_id": "635f946fbaf949ec",
+  "case_id": "real_635f946fbaf949ec",
+  "trace_artifact": {
+    "cleaned_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/cleaned/MA_2026-12-27_b4ab3204147f68c7.parquet",
+    "cleaned_sha256": "b4ab3204147f68c77937d31e335244c88bb70ec1f079df2c3d9c4131cbe95324",
+    "raw_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/raw/MA_2026-12-27_4dbcf5565b761f35.parquet",
+    "raw_sha256": "4dbcf5565b761f351546905b87b8ad3cbd17ae819fad1170756e855d65fd2b85"
+  },
+  "tool_calls": [
+    {
+      "attempts": 1,
+      "duration_ms": 256.26397132873535,
+      "ok": true,
+      "tool": "a_stock_data.options_daily"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 113.46697807312012,
+      "ok": true,
+      "tool": "a_stock_data.futures_daily"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 111.96398735046387,
+      "ok": true,
+      "tool": "a_stock_data.futures_daily"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 27.102231979370117,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 27.318954467773438,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 24.21712875366211,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 27.7860164642334,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 25.129079818725586,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 28.097867965698242,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 24.450063705444336,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 23.692846298217773,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 24.21283721923828,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 22.835969924926758,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 25.560855865478516,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 23.319005966186523,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    },
+    {
+      "attempts": 1,
+      "duration_ms": 76.61604881286621,
+      "ok": true,
+      "tool": "a_stock_data.futures_kline"
+    }
+  ],
+  "latency_s": 3.6706122909999976,
+  "cost_currency": 0.0,
+  "tokens": 0,
+  "versions": {
+    "engine": "1.0.0",
+    "harness": "1.0.0",
+    "model": "1.0.0",
+    "prompt": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "failure_class": null
+}

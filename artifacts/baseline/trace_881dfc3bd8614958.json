@@ -1,0 +1,130 @@
+{
+  "run_id": "881dfc3bd8614958",
+  "product": "SC",
+  "as_of": "2026-12-25T23:15:00+08:00",
+  "task": {
+    "task_id": "SC-20261225231500",
+    "decision": "Decide whether SC fitted volatility wings and spread signals merit desk review",
+    "as_of": "2026-12-25T23:15:00+08:00",
+    "universe": [
+      "SC"
+    ],
+    "evidence_rule": "as_of_available_sources_only_with_citations",
+    "score_threshold": 0.8,
+    "prompt_version": "1.0.0"
+  },
+  "versions": {
+    "model": "1.0.0",
+    "harness": "1.0.0",
+    "prompt": "1.0.0",
+    "engine": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "config_hash": "d43002121ef5b352cabfe84766f3ed3a60c689653ea34bfd1b4a4640c753c93a",
+  "code_digest": "630648308f729fb3f4750a73d296bd936b4d3d3c909f18485646c83a4d2f6608",
+  "runtime": {
+    "python": "3.11.11",
+    "system": "Linux",
+    "machine": "x86_64"
+  },
+  "ad_hoc": false,
+  "stages": {
+    "snapshot_ms": 455.6028530000731,
+    "calibration_ms": 848.398859000099,
+    "spread_ms": 304.8417420000078,
+    "structures_ms": 0.007679999953325023,
+    "greeks_ms": 0.1784700000371231,
+    "desk_ms": 976.7630219998864
+  },
+  "tool_calls": [
+    {
+      "tool": "a_stock_data.options_daily",
+      "ok": true,
+      "attempts": 1,
+      "duration_ms": 195.06192207336426
+    },
+    {
+      "tool": "a_stock_data.futures_daily",
+      "ok": true,
+      "attempts": 1,
+      "duration_ms": 162.94503211975098
+    },
+    {
+      "tool": "a_stock_data.futures_daily",
+      "ok": true,
+      "attempts": 1,
+      "duration_ms": 141.97015762329102
+    },
+    {
+      "tool": "a_stock_data.futures_kline",
+      "ok": true,
+      "attempts": 1,
+      "duration_ms": 110.21900177001953
+    }
+  ],
+  "artifacts": {
+    "raw_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/raw/SC_2026-12-25_16176b162f826e00.parquet",
+    "raw_sha256": "16176b162f826e0079abc5638b9c2d9e3b602e54ae5f2211ef0178442189c5c7",
+    "cleaned_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/cleaned/SC_2026-12-25_c6479283f07fd75b.parquet",
+    "cleaned_sha256": "c6479283f07fd75b37a86eb46e8ba5da9aff1ca00c5cdfad4ab47bd136a58233"
+  },
+  "tokens": 0,
+  "cost_currency": 0.0,
+  "review_burden_minutes_estimate": 1.5,
+  "requested_as_of": "2026-12-25T23:15:00+08:00",
+  "tool_call_count": 4,
+  "latency_ms": 2612.2368839999126,
+  "latency_s": 2.6122368839999126,
+  "pit_valid": true,
+  "leakage_events": [],
+  "final_output_summary": {
+    "score": 1.0,
+    "slices": 3,
+    "health": "green",
+    "validation": {
+      "basis": "series_atm_iv_vs_series_iv",
+      "exchange": "INE",
+      "iv_mad_vol_points": 1.4699644090571529,
+      "iv_mad_tolerance": 3.0,
+      "n_iv_compared": 3,
+      "contract_level_iv_mad_diagnostic": null,
+      "delta_mad": 0.0004634684594829695,
+      "delta_mad_tolerance": 0.12,
+      "n_delta_compared": 132,
+      "passed": true,
+      "status": "pass"
+    },
+    "fit_ms": 829.9273400000402
+  },
+  "scorecard": {
+    "dimensions": {
+      "quality": 1.0,
+      "pit_validity": 1.0,
+      "evidence_quality": 1.0,
+      "calibration_uncertainty": 1.0,
+      "tool_call_validity": 1.0,
+      "latency": 1.0,
+      "cost_review": 1.0,
+      "risk_safety": 1.0,
+      "reproducibility": 1.0,
+      "speed": 1.0
+    },
+    "weights": {
+      "quality": 0.2,
+      "pit_validity": 0.2,
+      "evidence_quality": 0.1,
+      "calibration_uncertainty": 0.1,
+      "tool_call_validity": 0.05,
+      "latency": 0.05,
+      "cost_review": 0.05,
+      "risk_safety": 0.1,
+      "reproducibility": 0.05,
+      "speed": 0.1
+    },
+    "weighted_score": 1.0,
+    "threshold": 0.8,
+    "hard_gates_passed": true,
+    "passed": true
+  },
+  "ok": true
+}

@@ -1,0 +1,26 @@
+................                                                         [100%]
+
+PASS snapshot applies
+PASS diff marks only dirty vol panel
+PASS diff value applied
+PASS sequence gap triggers resync
+PASS add path creates missing node
+PASS Bloomberg up green
+PASS Chinese up red
+PASS mixed convention rejected
+PASS valid label
+PASS labels reject punctuation and over three words
+PASS Bloomberg TSV paste sanitises delimiters
+PASS CSV quote escaping
+PASS SURF mnemonic switches product locally
+PASS ADD command goes to async server validation
+PASS paint p95 computed correctly
+ALL PROTOCOL SELF TESTS PASSED
+Initial state JSON parse p95 ms = 7.280 (budget 2000)
+
+{
+  "ok": true,
+  "drift": [],
+  "expected_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224",
+  "guide_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224"
+}

@@ -1,0 +1,8 @@
+{
+  "review_status": "approved",
+  "reviewer": "Automated release review (not human sign-off)",
+  "reviewed_at": "2026-12-26T16:25:00.063997+00:00",
+  "baseline_run_id": "faacb49714ee49ac",
+  "scorecard_passed_at_review": true,
+  "notes": "SC baseline automated release gates passed; human reviewer sign-off separate"
+}

@@ -1,0 +1,112 @@
+{
+  "run_id": "run_ae32b80eff86",
+  "case_id": "seed_sc2704_20261217",
+  "prompt": "Estimate first published settle IV of sc2704 before option listing for desk pricing review",
+  "tool_calls": [
+    {
+      "tool": "options_daily",
+      "date": "2026-12-25",
+      "ok": true,
+      "ms": 190.3256489999876,
+      "series_present": true
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-05-21",
+      "ok": true,
+      "ms": 172.3744999999326,
+      "series_present": false
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-09-04",
+      "ok": true,
+      "ms": 173.3773400001155,
+      "series_present": false
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-11-04",
+      "ok": true,
+      "ms": 198.16298900013862,
+      "series_present": false
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-12-01",
+      "ok": true,
+      "ms": 197.8957580001861,
+      "series_present": false
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-12-14",
+      "ok": true,
+      "ms": 164.57906000005096,
+      "series_present": false
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-12-21",
+      "ok": true,
+      "ms": 168.51650000012341,
+      "series_present": true
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-12-17",
+      "ok": true,
+      "ms": 314.36269099981473,
+      "series_present": false
+    },
+    {
+      "tool": "options_daily",
+      "date": "2026-12-18",
+      "ok": true,
+      "ms": 164.1474109999308,
+      "series_present": true
+    }
+  ],
+  "retrieved_evidence": [
+    {
+      "evidence_id": "PRIOR_SERIES_IV",
+      "kind": "timestamped_market_data",
+      "type": "prior_series_iv",
+      "available_at": "2026-12-17T17:00:00+08:00",
+      "citation": "INE prior options",
+      "content_hash": "cacd21a5868c557c99697340c677103575ede68695e482c5016996cdaa20a605"
+    },
+    {
+      "evidence_id": "UNDERLYING_FUT_OI",
+      "kind": "timestamped_market_data",
+      "type": "underlying_oi",
+      "available_at": "2026-12-17T17:00:00+08:00",
+      "citation": "INE prior futures",
+      "content_hash": "2ec0218a07dc0eccc4cf089c6aba6ef6b291a6adef223da3b269610f694ef851"
+    },
+    {
+      "evidence_id": "SINA_HV20",
+      "kind": "timestamped_market_data",
+      "type": "underlying_history",
+      "available_at": "2026-12-17T17:00:00+08:00",
+      "citation": "Sina HV20",
+      "content_hash": "6b7e36180ad551fb3515c390a9fcacec778087758dc02230db15173f3004c982"
+    }
+  ],
+  "latency_s": 1.7437418980002803,
+  "cost_currency": 0.0,
+  "tokens": 0,
+  "model_version": "1.0.0",
+  "harness_version": "1.0.0",
+  "prompt_version": "1.0.0",
+  "oracle_injection_test": {
+    "future_added": false,
+    "harness_captured_injection": true,
+    "output_identical_after_removal": true
+  },
+  "temporal_leakage": {
+    "deterministic_model_training_cutoff": "not_applicable_no_language_model_memory",
+    "pre_cutoff_evidence_count": 3,
+    "post_cutoff_injected_evidence_accepted": 0
+  }
+}

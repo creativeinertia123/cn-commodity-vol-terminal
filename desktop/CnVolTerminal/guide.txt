@@ -1,0 +1,252 @@
+DESK GUIDE
+
+ORDERED WALKTHROUGH
+1. Start with Data Health and confirm colour convention before reading numbers
+2. Open Vol Surface and check model badges seam location and stale badges
+3. Cross-check one ATM IV against exchange series IV on CZCE or per-contract sources
+4. Read VRP Panel together with realised volatility vintage and commodity seasonality
+5. Read Skew Term to locate call wing versus put wing richness
+6. Open Spread Desk and confirm at least sixty past observations before using stretch flags
+7. Review Greeks and scenario shocks then compare cross-check deviations
+8. Review Structures free mode BSM approximation badge and barrier distances
+9. Use Candidates as research prompts only and escalate before any trade action
+
+============================================================
+VOL SURFACE
+Shows fitted volatility smiles for each listed expiry and the model used on each slice.
+
+HOW TO READ
+Check ATM IV against the exchange series IV and inspect model badges and staleness before trading from the wing.
+
+WORKED EXAMPLE
+If a 30-day slice has ATM IV 28 and model SABR with zero stale cycles, use the surface within its quoted strike range; a far slice shows SVI when strike count and tenor permit.
+
+COMMON MISREADINGS
+- Treating indicative Sina mid chains as exchange settlement
+- Ignoring seam position when comparing far-wing vols
+- Assuming stale carried parameters are freshly fitted
+
+WHEN TO ESCALATE
+Escalate when exchange IV deviation exceeds tolerance or model fallback badges appear on liquid slices.
+
+============================================================
+VRP PANEL
+Compares constant-maturity implied volatility with matching realised volatility and shows own-history and peer z-scores.
+
+HOW TO READ
+VRP here is IV divided by realised vol minus one. Negative values are valid in commodities and do not imply data error.
+
+WORKED EXAMPLE
+If 30-day ATM IV is 0.32 and matching realised vol is 0.25, VRP is 0.28. A high positive z-score means IV is rich relative to recent realised movement, not a guaranteed short entry.
+
+COMMON MISREADINGS
+- Assuming VRP must be positive
+- Reading peer z-scores across unrelated liquidity or seasonality regimes
+- Using stale IV against current realised vol
+
+WHEN TO ESCALATE
+Escalate if realised history has gaps or IV and RV timestamps are misaligned.
+
+============================================================
+SKEW TERM
+Shows 25-delta risk reversal and term slope from the fitted surface.
+
+HOW TO READ
+Positive risk reversal means 25-delta calls are priced above 25-delta puts. Term slope compares 90-day and 30-day ATM IV.
+
+WORKED EXAMPLE
+An upside call skew in a crude rally can coexist with backwardation; do not import equity crash-skew assumptions.
+
+COMMON MISREADINGS
+- Assuming put skew always dominates commodities
+- Confusing spread contango with volatility term slope
+
+WHEN TO ESCALATE
+Escalate when skew jumps beyond available strike coverage or relies on extrapolated wings.
+
+============================================================
+SPREAD DESK
+Monitors calendar futures pairs as near minus far with z-scores, daily change, curve shape and roll signals.
+
+HOW TO READ
+Z-scores use strictly past observations and require minimum history. Indicative basis means price is not an official settlement.
+
+WORKED EXAMPLE
+A positive near-minus-far spread with label Backwardation and z-score above 2 is stretched relative to its own trailing window, subject to limit-lock checks.
+
+COMMON MISREADINGS
+- Reading an indicative mid as official settle
+- Using z-scores with fewer than 60 historical observations
+- Ignoring invalidation during limit-locked markets
+
+WHEN TO ESCALATE
+Escalate when DCE settlement source is unavailable or both legs are near price limits.
+
+============================================================
+GREEKS
+Aggregates position and structure risk using bumps and repricing of our own fitted surface.
+
+HOW TO READ
+Vega is per one percentage point of volatility and theta is per calendar day. Higher-order names marked experimental are not sign-off ready.
+
+WORKED EXAMPLE
+Net vega 125,000 means a parallel one-vol-point surface shift changes book value by about 125,000 in the reported currency unit before cross-gamma effects.
+
+COMMON MISREADINGS
+- Comparing bumped-surface greeks with exchange model greeks as identical
+- Ignoring that scenario shocks include surface shape effects
+- Using third-order columns labelled experimental for limits
+
+WHEN TO ESCALATE
+Escalate when cross-check deviation exceeds configured tolerance or book positions lack valid surface slices.
+
+============================================================
+STRUCTURES
+Monitors configured structured products through pricelib with free constant-vol mode by default.
+
+HOW TO READ
+Free mode is labelled BSM approximation. Commodity carry is adapted to dividend-equivalent carry and model changes log before and after PV.
+
+WORKED EXAMPLE
+Barrier distance 12% means spot is 12% above the knock-in barrier; a live-minus-entry PnL of minus 80,000 compares current PV with day-zero stored entry PV.
+
+COMMON MISREADINGS
+- Treating BSM snowball PV as a tradable market quote
+- Reading simulated autocall probability without standard error
+- Using equity dividend assumptions without carry conversion
+
+WHEN TO ESCALATE
+Escalate on barrier proximity under 3%, model switch, or disagreement between PDE and Monte Carlo checks.
+
+============================================================
+CANDIDATES
+Ranks research trade presets from vol, skew and spread z-scores and names the richest wing.
+
+HOW TO READ
+Candidates persist until normalised or dismissed. They are prompts for review, never executable orders.
+
+WORKED EXAMPLE
+Short vega with high VRP and high IV and a rich call wing points to call-wing expression rather than selling ATM blindly.
+
+COMMON MISREADINGS
+- Treating preset label as a complete hedge
+- Ignoring commodity seasonality or position limits
+- Dismissing a row as a way to hide a losing position
+
+WHEN TO ESCALATE
+Any candidate order idea must go to a senior trader or human reviewer; interns observe and report only.
+
+============================================================
+DATA HEALTH
+Shows per-product source, vintage, staleness, rejects and performance against budgets.
+
+HOW TO READ
+Green means current and validated within configured limits; amber shows degradation or staleness; red shows failed or frozen critical state.
+
+WORKED EXAMPLE
+Amber with source sina_option_json and reason DCE 412 means DCE official settlement failed and intraday mid fallback is active.
+
+COMMON MISREADINGS
+- Assuming green implies exchange-official IV agreement
+- Ignoring a slow cycle that still produced plausible prices
+
+WHEN TO ESCALATE
+Escalate immediately on red health, frozen limit-locked calibration, or repeated budget breaches.
+
+DAY ONE CHECKLIST
+- Confirm colour convention from settings before reading PnL
+- Open Data Health and check source and vintage for each product
+- Check Vol Surface model badges and seam before reading wings
+- Compare one ATM IV with exchange series IV
+- Open Guide glossary for any unfamiliar abbreviation
+
+FIRST WEEK CHECKLIST
+- Replay one saved snapshot with the CLI
+- Compare Greeks bump results with scenario shocks
+- Inspect Spread Desk history count before using stretch flags
+- Price one structure in free mode and explain BSM approximation
+- Shadow-review one candidate trade with a senior without acting
+
+ESCALATION POLICY
+Intern may act:
+- Open panels and change products
+- Export tables
+- Record observations and dismissal notes with reason
+Observe and report only:
+- Candidate trade entries and exits
+- Structure hedges or model switches
+- Overriding limit-locked freezes
+- Adding unverified lifecycle rules
+Escalation triggers:
+- Red health on any held product
+- Exchange IV or delta deviation over threshold
+- Limit-locked chain or invalidated spread history
+- Model engine switch
+- Autocall or barrier proximity under 3%
+
+GLOSSARY
+ATM: At the money option level
+ATM 30D: ATM 30D
+ATM 60D: ATM 60D
+ATM 90D: ATM 90D
+ATM IV: ATM IV
+Age Min: Age Min
+Barrier Dist: Barrier Dist
+Call Prob: Call Prob
+Change D: Change D
+Cross Check: Cross Check
+Curve Shape: Curve Shape
+Curve Spark: Curve Spark
+Cycle Ms: Cycle Ms
+Days Left: Days Left
+Expiry: Expiry
+Expression: Expression
+Far Leg: Far Leg
+Fit Ms: Fit Ms
+Health: Health
+IV: Implied volatility
+Live PnL: Live PnL
+Mode: Mode
+Model: Model
+Model Badge: Model fitted on the expiry slice
+Near Leg: Near Leg
+Net Delta: Net Delta
+Net Gamma: Net Gamma
+Next Autocall: Next Autocall
+Own Z: Own Z
+PV: PV
+Peer Z: Peer Z
+Preset: Preset
+Price Basis: Price Basis
+Product: Product
+RR 25D: RR 25D
+RR Z: RR Z
+RV: Realised volatility
+RV 30D: RV 30D
+Rejects: Rejects
+Rho 1PCT: Rho 1PCT
+Rich Wing: Rich Wing
+SABR: Stochastic alpha beta rho four-parameter smile model
+SABR Max Days: Tenor boundary in days below which SABR is forced
+SVI: Stochastic volatility inspired five-parameter smile model
+Scenario: Scenario
+Score Z: Score Z
+Seam Tenor: Boundary location where SABR blends into SVI
+Shock PnL: Shock PnL
+Skew: Skew
+Source: Source
+Spread: Spread
+Stale Cycles: Stale Cycles
+State: State
+Stretch: Stretch
+Strikes: Strikes
+Structure: Structure
+Tenor Days: Tenor Days
+Term Label: Term Label
+Term Slope: Term Slope
+Theta Day: Theta Day
+VRP: Volatility risk premium ratio IV over RV minus one
+VRP 30D: VRP 30D
+Vega 1PCT: Vega 1PCT
+Vintage: Vintage
+Z 20D: Z 20D

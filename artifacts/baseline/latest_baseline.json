@@ -1,0 +1,52 @@
+{
+  "baseline_product": "SC",
+  "recorded_at": "2026-12-26T16:24:59.841539+00:00",
+  "run_id": "faacb49714ee49ac",
+  "ok": true,
+  "trace_file": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/baseline/trace_faacb49714ee49ac.json",
+  "scorecard": {
+    "dimensions": {
+      "quality": 1.0,
+      "pit_validity": 1.0,
+      "evidence_quality": 1.0,
+      "calibration_uncertainty": 1.0,
+      "tool_call_validity": 1.0,
+      "latency": 1.0,
+      "cost_review": 1.0,
+      "risk_safety": 1.0,
+      "reproducibility": 1.0,
+      "speed": 1.0
+    },
+    "weights": {
+      "quality": 0.2,
+      "pit_validity": 0.2,
+      "evidence_quality": 0.1,
+      "calibration_uncertainty": 0.1,
+      "tool_call_validity": 0.05,
+      "latency": 0.05,
+      "cost_review": 0.05,
+      "risk_safety": 0.1,
+      "reproducibility": 0.05,
+      "speed": 0.1
+    },
+    "weighted_score": 1.0,
+    "threshold": 0.8,
+    "hard_gates_passed": true,
+    "passed": true
+  },
+  "latency_s": 12.953600098000152,
+  "fit_ms": 794.7913920002065,
+  "versions": {
+    "model": "1.0.0",
+    "harness": "1.0.0",
+    "prompt": "1.0.0",
+    "engine": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "artifacts": {
+    "raw_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/raw/SC_2026-12-25_4387af28f7fb50c8.parquet",
+    "raw_sha256": "4387af28f7fb50c87685b8847543e0532f3aedd1cf71d967bb3c68109eb6dbc2",
+    "cleaned_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/cleaned/SC_2026-12-25_a7f268f9e6743cdf.parquet",
+    "cleaned_sha256": "a7f268f9e6743cdf80388bc41e5e20d87467b1460d0d77f05e8cc0ba8637c65b"
+  }
+}

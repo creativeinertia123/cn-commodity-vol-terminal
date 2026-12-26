@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "fixed_defaults": ["SC", "M", "LH", "TA", "MA", "PP", "CU", "AL", "ZN"],
+  "confirmed": ["SC"],
+  "site_watchlist_missing": true,
+  "site_watchlist_note": "Unnamed site URL and watchlist tickers were not supplied; no tickers invented.",
+  "seed_fallback": "2026-09-21",
+  "domestic_exchanges": ["INE", "SHFE", "DCE", "CZCE", "GFEX"],
+  "user_store": "state/user_watchlist.json",
+  "audit_store": "state/watchlist_audit.jsonl",
+  "reversible": true
+}

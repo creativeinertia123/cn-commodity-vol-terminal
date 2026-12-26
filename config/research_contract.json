@@ -1,0 +1,82 @@
+{
+  "contract_version": "1.0.0",
+  "written_before_implementation": true,
+  "task_template": {
+    "required_fields": ["decision", "as_of", "universe", "evidence_rule", "score_threshold"],
+    "minimum_decision_length": 12,
+    "reject_patterns": ["tell me about", "research everything", "anything interesting", "asdf"]
+  },
+  "allowed_evidence": [
+    "timestamped_market_data",
+    "point_in_time_contract_master",
+    "dated_exchange_notice",
+    "timestamped_news",
+    "immutable_raw_capture"
+  ],
+  "forbidden_evidence": [
+    "post_asof_revision_as_contemporaneous",
+    "model_post_cutoff_knowledge",
+    "future_news",
+    "leaked_label",
+    "silently_revised_clean_dataset"
+  ],
+  "output_schema": {
+    "required_fields": ["surface_state", "rationale", "evidence_citations", "uncertainty", "risk_notes", "decision", "as_of", "score"],
+    "claim_citations_required": true,
+    "missing_evidence_policy": "uncertainty_or_reason_code_never_assumption"
+  },
+  "rubric": {
+    "weights": {
+      "quality": 0.20,
+      "pit_validity": 0.20,
+      "evidence_quality": 0.10,
+      "calibration_uncertainty": 0.10,
+      "tool_call_validity": 0.05,
+      "latency": 0.05,
+      "cost_review": 0.05,
+      "risk_safety": 0.10,
+      "reproducibility": 0.05,
+      "speed": 0.10
+    },
+    "pass_score": 0.80,
+    "hard_gates": ["pit_validity", "risk_safety", "evidence_citations_present", "schema_valid"]
+  },
+  "budgets": {
+    "run_latency_s": 25.0,
+    "tokens": 0,
+    "tool_calls": 40,
+    "retries": 2,
+    "replicas": 1
+  },
+  "risk_limits": {
+    "max_vol_points_iv_shift_without_review": 15.0,
+    "max_attribution_residual_fraction": 0.05,
+    "max_exchange_iv_mad_vol_points": 3.0,
+    "max_exchange_delta_mad": 0.12,
+    "human_review_triggers": [
+      "unverified_lifecycle_rule_used",
+      "limit_locked_chain",
+      "exchange_iv_mad_over_limit",
+      "attribution_residual_over_limit",
+      "new_candidate_trade",
+      "model_engine_switch",
+      "foreign_or_unresolvable_ticker_attempt"
+    ]
+  },
+  "required_artifacts": [
+    "raw_parquet",
+    "cleaned_parquet",
+    "run_log_jsonl",
+    "trace_json",
+    "surface_state_json",
+    "scorecard_json",
+    "config_hash",
+    "code_digest"
+  ],
+  "seed_eval": {
+    "pattern": "first_settle_iv_new_listing",
+    "as_of_rule": "strictly_before_listing_date_21_00_gmt8",
+    "label_source": "first_exchange_published_series_or_contract_settlement_iv",
+    "future_leakage_test": "insert_post_asof_label_and_require_harness_detection_then_remove"
+  }
+}
