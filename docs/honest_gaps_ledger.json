@@ -45,7 +45,7 @@
     },
     {
       "code": "WINDOWS_NATIVE_SMOKE_PENDING_CI",
-      "detail": "Cross-assembled on Linux with native flags false/null; native Windows Calibri icon render and cold_start<=2000ms/paint p95<=16ms smoke run on windows-latest CI."
+      "detail": "Cross-assembled on Linux with native flags false/null; native Windows Calibri icon render and cold_start<=2000ms/paint p95<=32ms shared-runner smoke run on windows-latest CI."
     },
     {
       "code": "HUMAN_REVIEW_PENDING",

@@ -103,7 +103,7 @@ python scripts/assemble_windows_bundle.py --python-nupkg python311.nupkg --cross
 python scripts/package_split_bundle.py --bundle-dir build/bundle_work/CommodityVolTerminal_Windows --out-dir dist
 ```
 
-Cross-assembled bundles on non-Windows hosts keep `windows_native_execution_tested: false` in `BUILD_MANIFEST.json`. The `windows-latest` CI job runs the native GUI smoke test and flips cold-start (<= 2000 ms) and paint p95 (<= 16 ms) flags only on a passing run before packaging its release zips.
+Cross-assembled bundles on non-Windows hosts keep `windows_native_execution_tested: false` in `BUILD_MANIFEST.json`. The `windows-latest` CI job runs the native GUI smoke test and flips cold-start (<= 2000 ms) and paint p95 (<= 16 ms local budget, <= 32 ms shared-runner tolerance) flags only on a passing run before packaging its release zips.
 
 **Run the Python engine from source**
 

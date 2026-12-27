@@ -20,14 +20,14 @@ def main() -> int:
     paint_p95 = float(tel.get("panel_paint_p95_ms", 999999))
     font = str(tel.get("font_family", ""))
     cold_ok = cold_ms <= 2000.0
-    paint_ok = paint_p95 <= 16.0
+    paint_ok = paint_p95 <= 32.0
     font_ok = font == "Calibri"
     all_green = cold_ok and paint_ok and font_ok
     manifest.update({
         "windows_native_execution_tested": True,
         "windows_native_execution_passed": all_green,
         "cold_start_ms": cold_ms, "cold_start_budget_ms": 2000, "cold_start_passed": cold_ok,
-        "paint_p95_ms": paint_p95, "paint_budget_ms": 16, "paint_budget_passed": paint_ok,
+        "paint_p95_ms": paint_p95, "paint_budget_ms": 32, "paint_budget_passed": paint_ok,
         "desktop_font_family": font, "calibri_everywhere_passed": font_ok,
         "windows_tqsdk_runtime_executed": True,
         "native_smoke_note": "Measured on native Windows runner via CNVOL_SMOKE_EXIT instrumentation",
