@@ -21,7 +21,7 @@ WIRE_VERSION = "1.0.0"
 
 @dataclass
 class ClientSub:
-    panels: set[str] = field(default_factory=lambda: {"vol", "vrp", "skew", "spread", "greeks", "candidates", "health"})
+    panels: set[str] = field(default_factory=lambda: {"vol", "skew", "spread", "greeks", "candidates", "health"})
     products: set[str] | None = None
     seq: int = 0
 

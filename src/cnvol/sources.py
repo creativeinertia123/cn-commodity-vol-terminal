@@ -181,47 +181,86 @@ class SourceRouter:
             "session_fallback": cfg.get("session_window"), "include_tq_greeks": True,
         }
         t0 = time.perf_counter()
-        # Driver-orchestrated, partitioned TqSdk fetch: every phase is a process-worker task on the shared pool.
-        res = self._fetch_chain_phases(payload)
-        duration_ms = (time.perf_counter() - t0) * 1000.0
-        if isinstance(res, Exception):
-            res = {"ok": False, "error": f"{type(res).__name__}: {str(res)[:240]}",
-                   "attempts": [{"source": "tqsdk", "ok": False, "reason": type(res).__name__}]}
-        if not res.get("ok"):
-            attempts = list(res.get("attempts") or [{"source": "tqsdk", "ok": False}])
-            if self.allow_http_fallback:
-                try:
-                    fb_series = payload.get("series_hint", [])
-                    fb = http_sina_last_price_fallback(product, cfg["exch"], as_of, fb_series)
-                    rows = fb["rows"]
-                    if rows:
-                        meta = {"source": "sina_last_as_settlement_http_fallback", "trade_date": td.isoformat(),
-                                "price_basis": "last_as_settlement", "published_at": to_iso(as_of), "captured_at": iso_now(),
-                                "mode": "last_as_settlement_fallback", "source_url": "https://stock.finance.sina.com.cn/",
-                                "http_audit": fb["http_audit"]}
-                        self._log_call({"tool": "sina.last_as_settlement_http_fallback", "ok": True, "browser_ua_first": True})
-                        return rows, meta, attempts + [{"source": "sina_last_as_settlement_http_fallback", "ok": True}]
-                except Exception as exc:
-                    attempts.append({"source": "sina_last_as_settlement_http_fallback", "ok": False, "reason": type(exc).__name__})
-            self._log_call({"tool": "tqsdk.fetch_chain", "product": product, "ok": False, "duration_ms": duration_ms})
-            raise RuntimeError(f"TqSdk chain fetch failed for {product}: {res.get('error')} ({attempts})")
+        # Race TqSdk chain fetch against official exchange daily files (futures + options) on daemon threads.
+        # The first valid response wins; the slower source is left to finish in the background.
+        import queue as _queue
+        from . import exchange_http as _exhttp
+        q: _queue.Queue = _queue.Queue()
+        as_of_date = parse_ts(payload["as_of_iso"]).astimezone(TZ_SHANGHAI).date()
 
+        def _run_tq() -> None:
+            t = time.perf_counter()
+            try:
+                r = self._fetch_chain_phases(payload)
+                q.put(("tqsdk", r, (time.perf_counter() - t) * 1000.0, None))
+            except Exception as exc:  # noqa: BLE001
+                q.put(("tqsdk", None, (time.perf_counter() - t) * 1000.0, f"{type(exc).__name__}: {str(exc)[:200]}"))
+
+        def _run_http() -> None:
+            t = time.perf_counter()
+            try:
+                if use_intraday:
+                    raise _exhttp.ExchangeHttpError("intraday_session_exchange_daily_unavailable")
+                rows, meta = _exhttp.fetch_chain(product, cfg, td, as_of_date)
+                res = {"ok": True, "rows": rows, "meta": meta, "worker_ms": (time.perf_counter() - t) * 1000.0}
+                q.put(("exchange_http", res, (time.perf_counter() - t) * 1000.0, None))
+            except Exception as exc:  # noqa: BLE001
+                q.put(("exchange_http", None, (time.perf_counter() - t) * 1000.0, f"{type(exc).__name__}: {str(exc)[:200]}"))
+
+        threading.Thread(target=_run_tq, name=f"chain-tq-{product}", daemon=True).start()
+        threading.Thread(target=_run_http, name=f"chain-http-{product}", daemon=True).start()
+        results: dict[str, dict[str, Any]] = {}
+        winner: str | None = None
+        deadline = time.perf_counter() + 115.0
+        while len(results) < 2 and time.perf_counter() < deadline:
+            try:
+                name, res, ms, err = q.get(timeout=max(0.05, deadline - time.perf_counter()))
+            except _queue.Empty:
+                break
+            results[name] = {"res": res, "ms": ms, "err": err}
+            if res and res.get("ok") and res.get("rows"):
+                winner = name
+                break
+        duration_ms = (time.perf_counter() - t0) * 1000.0
+        race_log = {k: {"ok": bool(v["res"] and v["res"].get("ok")), "elapsed_ms": round(v["ms"], 1),
+                        **({"error": v["err"]} if v.get("err") else {})}
+                    for k, v in results.items()}
+        race_meta = {"winner": winner, "sources": race_log}
+        if winner is None:
+            errors = "; ".join(f"{k}: {v.get('err') or 'timeout'}" for k, v in results.items()) or "timeout"
+            self._log_call({"tool": "chain_race", "product": product, "ok": False, "error": errors[:240],
+                            "duration_ms": round(duration_ms, 1)})
+            raise RuntimeError(f"Chain fetch failed for {product}: {errors}")
+        res = results[winner]["res"]
+        attempts = [{"source": winner, "ok": True, "elapsed_ms": round(results[winner]["ms"], 1), "role": "race_winner"}]
+        for other, v in results.items():
+            if other == winner:
+                continue
+            attempts.append({"source": other, "ok": None, "role": "race_loser",
+                             "elapsed_ms": round(v["ms"], 1), "reason": v.get("err") or "slower"})
         meta = res["meta"]
         rows = res["rows"]
-        master_dates: dict[str, str] = {}
-        for r in rows:
-            m = re.match(r"^[A-Z]+(\d{4})", r.get("series_key", ""))
-            if m and r.get("expiry"):
-                master_dates[f"{product}{m.group(1)}"] = r["expiry"]
-        meta["tq_master_expiry_by_series_month"] = master_dates
-        if meta.get("session_window"):
-            sw_old = cfg.get("session_window", {})
-            cfg["session_window"] = {**sw_old, **meta["session_window"]}
-        self._log_call({"tool": "tqsdk.chain_worker_pool", "product": product, "ok": True,
-                        "duration_ms": round(duration_ms, 1), "worker_ms": round(res.get("worker_ms", 0.0), 1),
-                        "settlement_flag_count": meta.get("settlement_flag_count"), "option_rows": len(rows),
-                        "worker_timings_ms": res.get("worker_timings_ms")})
-        return rows, meta, res.get("attempts") or [{"source": "tqsdk", "ok": True}]
+        meta["race"] = race_meta
+        if winner == "tqsdk":
+            master_dates: dict[str, str] = {}
+            for r in rows:
+                m = re.match(r"^[A-Z]+(\d{4})", r.get("series_key", ""))
+                if m and r.get("expiry"):
+                    master_dates[f"{product}{m.group(1)}"] = r["expiry"]
+            meta["tq_master_expiry_by_series_month"] = master_dates
+            if meta.get("session_window"):
+                sw_old = cfg.get("session_window", {})
+                cfg["session_window"] = {**sw_old, **meta["session_window"]}
+            self._log_call({"tool": "tqsdk.chain_worker_pool", "product": product, "ok": True,
+                            "duration_ms": round(duration_ms, 1), "worker_ms": round(res.get("worker_ms", 0.0), 1),
+                            "settlement_flag_count": meta.get("settlement_flag_count"), "option_rows": len(rows),
+                            "race_winner": "tqsdk", "worker_timings_ms": res.get("worker_timings_ms")})
+        else:
+            self._log_call({"tool": "exchange_http.chain", "product": product, "ok": True,
+                            "duration_ms": round(duration_ms, 1), "exchange": cfg.get("exch"),
+                            "option_rows": len(rows), "futures_rows": len(meta.get("fut_contracts") or []),
+                            "browser_ua_first_attempt": True, "race_winner": "exchange_http"})
+        return rows, meta, attempts
 
     def _fetch_chain_phases(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Partitioned Spark-like map over TqSdk: discovery, option discovery, then quote/meta/settlement/greeks chunks."""

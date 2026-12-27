@@ -10,6 +10,7 @@ public sealed class DeskPanelView : UserControl
     private readonly Label _heading;
     private readonly Label _context;
     private readonly List<BufferedGrid> _gridOrder = new();
+    private readonly Dictionary<BufferedGrid, GridHost> _gridHosts = new();
     private BufferedGrid? _activeGrid;
     private PlotlyChartView? _chart;
     private ComboBox? _modelBox;
@@ -72,11 +73,11 @@ public sealed class DeskPanelView : UserControl
         {
             _modelBox = new ComboBox
             {
-                Width = 130, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = 210, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
                 BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body,
                 Margin = new Padding(4, 5, 0, 2), AccessibleName = "Vol model"
             };
-            _modelBox.Items.AddRange(new object[] { "AUTO", "SABR", "SVI", "FLAT" });
+            _modelBox.Items.AddRange(new object[] { "AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON" });
             _modelBox.SelectedIndex = 0;
             _modelBox.SelectedIndexChanged += (_, _) =>
             {
@@ -103,14 +104,23 @@ public sealed class DeskPanelView : UserControl
 
         if (panelId == "vol")
         {
-            // Expiry table on the left drives the Plotly smile and surface heatmap on the right.
+            // Expiry table and merged VRP table on the left drive the Plotly smile and surface heatmap on the right.
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            left.RowStyles.Add(new RowStyle(SizeType.Percent, 66));
+            left.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
             var g = CreateGrid(mainHeaders);
-            g.Margin = new Padding(0, 0, 8, 0);
+            var gh = HostFor(g);
+            gh.Margin = new Padding(0, 0, 8, 0);
             g.RowActivated += OnGridRowActivated;
-            split.Controls.Add(g, 0, 0);
+            var gv = CreateGrid(new[] { "ATM 30D", "ATM 60D", "ATM 90D", "RV 30D", "VRP 30D" });
+            var gvh = HostFor(gv);
+            gvh.Margin = new Padding(0, 6, 8, 0);
+            left.Controls.Add(gh, 0, 0);
+            left.Controls.Add(gvh, 0, 1);
+            split.Controls.Add(left, 0, 0);
             _chart = new PlotlyChartView("vol") { Margin = new Padding(0) };
             split.Controls.Add(_chart, 1, 0);
             body.Controls.Add(split);
@@ -121,15 +131,17 @@ public sealed class DeskPanelView : UserControl
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 170));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            var g0 = CreateGrid(mainHeaders); g0.Margin = new Padding(0, 0, 0, 4);
+            var g0 = CreateGrid(mainHeaders);
+            var g0h = HostFor(g0); g0h.Margin = new Padding(0, 0, 0, 4);
             var lower = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
             lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
-            var g1 = CreateGrid(new[] { "Date", "Spot", "Option Value", "Delta", "Hedge Position", "Cum PnL" }); g1.Margin = new Padding(0, 4, 8, 0);
+            var g1 = CreateGrid(new[] { "Date", "Spot", "Option Value", "Delta", "Hedge Position", "Cum PnL" });
+            var g1h = HostFor(g1); g1h.Margin = new Padding(0, 4, 8, 0);
             _chart = new PlotlyChartView("greeks") { Margin = new Padding(0, 4, 0, 0) };
-            lower.Controls.Add(g1, 0, 0);
+            lower.Controls.Add(g1h, 0, 0);
             lower.Controls.Add(_chart, 1, 0);
-            layout.Controls.Add(g0, 0, 0);
+            layout.Controls.Add(g0h, 0, 0);
             layout.Controls.Add(lower, 0, 1);
             body.Controls.Add(layout);
         }
@@ -142,14 +154,15 @@ public sealed class DeskPanelView : UserControl
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
             var g = CreateGrid(mainHeaders);
-            g.Margin = new Padding(0);
+            var gh = HostFor(g);
+            gh.Margin = new Padding(0);
             _noteBox = new TextBox
             {
                 Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body,
                 BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 6, 0, 0),
             };
-            left.Controls.Add(g, 0, 0);
+            left.Controls.Add(gh, 0, 0);
             left.Controls.Add(_noteBox, 0, 1);
             _chart = new PlotlyChartView("skew") { Margin = new Padding(0) };
             split.Controls.Add(left, 0, 0);
@@ -158,8 +171,13 @@ public sealed class DeskPanelView : UserControl
         }
         else
         {
-            body.Controls.Add(CreateGrid(mainHeaders));
+            body.Controls.Add(HostFor(CreateGrid(mainHeaders)));
         }
+    }
+
+    private GridHost HostFor(BufferedGrid grid)
+    {
+        return _gridHosts.TryGetValue(grid, out var host) ? host : new GridHost(grid);
     }
 
     private static Button MakeButton(string text, EventHandler handler)
@@ -180,10 +198,11 @@ public sealed class DeskPanelView : UserControl
 
     private BufferedGrid CreateGrid(string[] headers)
     {
-        var g = new BufferedGrid { Dock = DockStyle.Fill, Font = UiTokens.Body };
+        var g = new BufferedGrid { Font = UiTokens.Body };
         g.SetData(headers, Array.Empty<string[]>());
         g.Enter += (_, _) => _activeGrid = g;
         g.MouseDown += (_, _) => _activeGrid = g;
+        _gridHosts[g] = new GridHost(g);
         _gridOrder.Add(g);
         _activeGrid ??= g;
         return g;
@@ -253,6 +272,7 @@ public sealed class DeskPanelView : UserControl
             {
                 case "vol":
                     Put(_gridOrder[0], PanelJson.Rows(pv));
+                    if (_gridOrder.Count > 1) Put(_gridOrder[1], ReadArr(pv?["vrp_rows"]));
                     _volChartNode = pv?["chart"] as JsonObject;
                     SyncModelBox(pv?["models"] as JsonArray, pv?["model_choice"]?.ToString() ?? "AUTO", pv is not null);
                     var rows = _gridOrder[0].DataRows;
@@ -268,7 +288,6 @@ public sealed class DeskPanelView : UserControl
                         _gridOrder[0].SelectFirstColumnValue(expiry);
                     }
                     break;
-                case "vrp":
                 case "spread":
                     Put(_gridOrder[0], PanelJson.Rows(pv));
                     break;

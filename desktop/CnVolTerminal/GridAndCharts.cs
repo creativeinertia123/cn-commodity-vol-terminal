@@ -25,6 +25,11 @@ public sealed class BufferedGrid : DataGridView
     private int _rowDropIndex = -1;
     private bool _suppressRowEvent;
     private int _paintCount;
+    private readonly List<int> _view = new();
+    private readonly Dictionary<int, string> _filters = new();
+    private int _sortColumn = -1;
+    private bool _sortAsc = true;
+    public event Action? DataChanged;
 
     public BufferedGrid()
     {
@@ -40,7 +45,9 @@ public sealed class BufferedGrid : DataGridView
         ReadOnly = true;
         SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         MultiSelect = false;
-        RowHeadersVisible = false;
+        RowHeadersVisible = true;
+        RowHeadersWidth = 46;
+        RowHeadersWidthSizeMode = DataGridViewRowHeadersWidthSizeMode.DisableResizing;
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
         ColumnHeadersHeight = 40;
         RowTemplate.Height = 32;
@@ -56,6 +63,11 @@ public sealed class BufferedGrid : DataGridView
         ColumnHeadersDefaultCellStyle.Font = UiTokens.TableHead;
         ColumnHeadersDefaultCellStyle.Padding = new Padding(10, 0, 10, 0);
         ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+        RowHeadersDefaultCellStyle.BackColor = UiTokens.Toolbar;
+        RowHeadersDefaultCellStyle.ForeColor = UiTokens.Muted;
+        RowHeadersDefaultCellStyle.SelectionBackColor = UiTokens.Toolbar;
+        RowHeadersDefaultCellStyle.SelectionForeColor = UiTokens.Muted;
+        RowHeadersDefaultCellStyle.Font = UiTokens.Body;
         DefaultCellStyle.BackColor = UiTokens.Surface;
         DefaultCellStyle.ForeColor = UiTokens.Ink;
         DefaultCellStyle.Font = UiTokens.Body;
@@ -89,6 +101,7 @@ public sealed class BufferedGrid : DataGridView
         bool structureChanged = _headers.Length != headers.Length || !_headers.SequenceEqual(headers);
         _headers = headers.ToArray();
         _rows = rows.Select(r => r.ToArray()).ToList();
+        if (structureChanged) { _sortColumn = -1; _sortAsc = true; }
         if (Columns.Count != _headers.Length)
         {
             Columns.Clear();
@@ -112,15 +125,102 @@ public sealed class BufferedGrid : DataGridView
             Columns[col].DefaultCellStyle.Font = col == 0 ? UiTokens.TableStrong : UiTokens.Body;
             Columns[col].FillWeight = Math.Clamp(maxLen * 7.5f + 36f, 70f, 320f);
         }
+        ApplySortHeader();
+        RebuildView(true);
+        DataChanged?.Invoke();
+    }
+
+    private void ApplySortHeader()
+    {
+        for (int i = 0; i < _headers.Length && i < Columns.Count; i++)
+            Columns[i].HeaderText = _sortColumn == i ? _headers[i] + (_sortAsc ? " \u25B2" : " \u25BC") : _headers[i];
+    }
+
+    private static int CompareCell(string a, string b)
+    {
+        if (double.TryParse(a.Replace("%", "").Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var na) &&
+            double.TryParse(b.Replace("%", "").Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var nb))
+            return na.CompareTo(nb);
+        return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool MatchesFilter(string cell, string filter)
+    {
+        var f = filter.Trim();
+        if (f.Length == 0) return true;
+        string op = "";
+        foreach (var cand in new[] { ">=", "<=", ">", "<", "=" })
+            if (f.StartsWith(cand)) { op = cand; f = f[cand.Length..].Trim(); break; }
+        if (op.Length > 0)
+        {
+            return double.TryParse(cell.Replace("%", "").Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var cv) &&
+                   double.TryParse(f.Replace("%", "").Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var fv) &&
+                   op switch { ">=" => cv >= fv, "<=" => cv <= fv, ">" => cv > fv, "<" => cv < fv, _ => Math.Abs(cv - fv) < 1e-9 };
+        }
+        return cell.Contains(f, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void RebuildView(bool keepSilent = false)
+    {
+        var next = new List<int>(_rows.Count);
+        for (int i = 0; i < _rows.Count; i++)
+        {
+            var r = _rows[i];
+            bool ok = true;
+            foreach (var kv in _filters)
+            {
+                string cell = kv.Key < r.Length ? r[kv.Key] : "";
+                if (!MatchesFilter(cell, kv.Value)) { ok = false; break; }
+            }
+            if (ok) next.Add(i);
+        }
+        if (_sortColumn >= 0 && _sortColumn < _headers.Length)
+        {
+            int col = _sortColumn;
+            bool asc = _sortAsc;
+            next.Sort((x, y) =>
+            {
+                string a = col < _rows[x].Length ? _rows[x][col] : "";
+                string b = col < _rows[y].Length ? _rows[y][col] : "";
+                int c = CompareCell(a, b);
+                return asc ? c : -c;
+            });
+        }
+        string? keepKey = null;
+        try { keepKey = CurrentRow is not null ? CurrentFirstCell() : null; } catch { }
+        _view.Clear();
+        _view.AddRange(next);
         _suppressRowEvent = true;
         try
         {
-            RowCount = _rows.Count;
-            ClearSelection();
+            RowCount = _view.Count;
+            if (RowCount == 0) ClearSelection();
+            else if (!string.IsNullOrEmpty(keepKey)) SelectFirstColumnValue(keepKey);
         }
         finally { _suppressRowEvent = false; }
         Invalidate();
     }
+
+    public void SetColumnFilter(int column, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) _filters.Remove(column);
+        else _filters[column] = text!;
+        RebuildView(true);
+    }
+
+    public string? GetColumnFilter(int column) => _filters.TryGetValue(column, out var v) ? v : null;
+
+    public void ToggleSort(int column)
+    {
+        if (column < 0 || column >= _headers.Length) return;
+        if (_sortColumn != column) { _sortColumn = column; _sortAsc = true; }
+        else if (_sortAsc) _sortAsc = false;
+        else { _sortColumn = -1; _sortAsc = true; }
+        ApplySortHeader();
+        RebuildView(true);
+    }
+
+    public IReadOnlyList<string[]> ViewRows => _view.Select(i => _rows[i]).ToList();
 
     public void SetEmptyState(string title, string detail)
     {
@@ -138,8 +238,8 @@ public sealed class BufferedGrid : DataGridView
         if (_rows.Count == 0 || RowCount == 0) return;
         int pick = 0;
         if (!string.IsNullOrEmpty(value))
-            for (int i = 0; i < _rows.Count; i++)
-                if (_rows[i].Length > 0 && _rows[i][0] == value) { pick = i; break; }
+            for (int i = 0; i < _view.Count; i++)
+                if (_rows[_view[i]].Length > 0 && _rows[_view[i]][0] == value) { pick = i; break; }
         _suppressRowEvent = true;
         try
         {
@@ -156,7 +256,11 @@ public sealed class BufferedGrid : DataGridView
         var row = CurrentRow;
         if (row is null) return null;
         int idx = row.Index;
-        return idx >= 0 && idx < _rows.Count && _rows[idx].Length > 0 ? _rows[idx][0] : null;
+        if (idx < 0 || idx >= _view.Count) return null;
+        int srcIdx = _view[idx];
+        if (srcIdx < 0 || srcIdx >= _rows.Count) return null;
+        var src = _rows[srcIdx];
+        return src.Length > 0 ? src[0] : null;
     }
 
     protected override void OnSelectionChanged(EventArgs e)
@@ -169,8 +273,9 @@ public sealed class BufferedGrid : DataGridView
 
     private void OnCellValueNeeded(object? sender, DataGridViewCellValueEventArgs e)
     {
-        if (e.RowIndex < 0 || e.RowIndex >= _rows.Count) return;
-        var row = _rows[e.RowIndex];
+        if (e.RowIndex < 0 || e.RowIndex >= _view.Count) return;
+        if (e.ColumnIndex < 0) { e.Value = (e.RowIndex + 1).ToString(); return; }
+        var row = _rows[_view[e.RowIndex]];
         e.Value = e.ColumnIndex < row.Length ? row[e.ColumnIndex] : "";
     }
 
@@ -300,16 +405,16 @@ public sealed class BufferedGrid : DataGridView
 
     private void MoveDraggedRow(int insert)
     {
-        if (_rowDragFrom < 0 || _rowDragFrom >= _rows.Count) return;
+        if (_rowDragFrom < 0 || _rowDragFrom >= _view.Count) return;
         int from = _rowDragFrom;
         int target = insert > from ? insert - 1 : insert;
-        target = Math.Clamp(target, 0, _rows.Count - 1);
+        target = Math.Clamp(target, 0, _view.Count - 1);
         if (target == from) return;
-        var row = _rows[from];
-        _rows.RemoveAt(from);
-        _rows.Insert(target, row);
-        SelectFirstColumnValue(row.Length > 0 ? row[0] : "");
-        Invalidate();
+        int fromSrc = _view[from], targetSrc = _view[target];
+        var row = _rows[fromSrc];
+        _rows.RemoveAt(fromSrc);
+        _rows.Insert(targetSrc, row);
+        RebuildView(true);
     }
 
     private void ResetDrag()
@@ -332,13 +437,24 @@ public sealed class BufferedGrid : DataGridView
 
     private void OnGridMouseUp(object? sender, MouseEventArgs e)
     {
+        int clickCol = _dragColumn;
+        bool wasHeaderClick = _dragArmed && !_draggingColumn && clickCol >= 0;
         if (_draggingColumn && _dragColumn >= 0 && _dragColumn < Columns.Count)
             MoveDraggedColumn(e.X);
         else if (_draggingRow && _rowDropIndex >= 0)
             MoveDraggedRow(_rowDropIndex);
         ResetDrag();
         ResetRowDrag();
+        if (wasHeaderClick) ToggleSort(clickCol);
         Invalidate();
+    }
+
+    protected override void OnRowPostPaint(DataGridViewRowPostPaintEventArgs e)
+    {
+        base.OnRowPostPaint(e);
+        var bounds = new Rectangle(e.RowBounds.Left, e.RowBounds.Top, RowHeadersWidth, e.RowBounds.Height);
+        TextRenderer.DrawText(e.Graphics, (e.RowIndex + 1).ToString(), UiTokens.Body, bounds, UiTokens.Muted,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -356,6 +472,8 @@ public sealed class BufferedGrid : DataGridView
                 int firstWidth = Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).OrderBy(c => c.DisplayIndex).Select(c => c.Width).DefaultIfEmpty(0).First();
                 e.Graphics.DrawLine(accent, 0, y, Math.Min(Width, firstWidth), y);
             }
+            TextRenderer.DrawText(e.Graphics, "#", UiTokens.Body, new Rectangle(0, 0, RowHeadersWidth, ColumnHeadersHeight),
+                UiTokens.Muted, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
         }
         if (_rows.Count == 0 && !string.IsNullOrEmpty(_emptyTitle))
         {
@@ -391,6 +509,83 @@ public sealed class BufferedGrid : DataGridView
         sw.Stop();
         // First paints include JIT and GDI warm-up; record steady-state repaint time only.
         if (++_paintCount > 2) _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
+    }
+}
+
+public sealed class GridHost : Panel
+{
+    public BufferedGrid Grid { get; }
+    private readonly Panel _bar;
+    private readonly List<TextBox> _boxes = new();
+    private bool _layingOut;
+
+    public GridHost(BufferedGrid grid)
+    {
+        Grid = grid;
+        Dock = DockStyle.Fill;
+        BackColor = UiTokens.Canvas;
+        Margin = new Padding(0);
+        _bar = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = UiTokens.Canvas };
+        Grid.Dock = DockStyle.Fill;
+        Controls.Add(Grid);
+        Controls.Add(_bar);
+        Grid.DataChanged += RebuildBoxes;
+        Grid.Layout += (_, _) => LayoutBoxes();
+        Grid.ColumnWidthChanged += (_, _) => LayoutBoxes();
+        Grid.ColumnDisplayIndexChanged += (_, _) => LayoutBoxes();
+        _bar.Resize += (_, _) => LayoutBoxes();
+        RebuildBoxes();
+    }
+
+    private void RebuildBoxes()
+    {
+        if (_layingOut) return;
+        _layingOut = true;
+        try
+        {
+            int n = Grid.Columns.Count;
+            if (_boxes.Count != n)
+            {
+                _bar.Controls.Clear();
+                _boxes.Clear();
+                for (int i = 0; i < n; i++)
+                {
+                    var box = new TextBox
+                    {
+                        BorderStyle = BorderStyle.FixedSingle, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink,
+                        Font = UiTokens.Body, Height = 24, PlaceholderText = "Filter",
+                        AccessibleName = "Filter " + (i < Grid.Headers.Length ? Grid.Headers[i] : ""),
+                    };
+                    int col = i;
+                    box.TextChanged += (_, _) => Grid.SetColumnFilter(col, box.Text);
+                    var existing = Grid.GetColumnFilter(i);
+                    if (!string.IsNullOrEmpty(existing)) box.Text = existing;
+                    _boxes.Add(box);
+                    _bar.Controls.Add(box);
+                }
+            }
+            LayoutBoxes();
+        }
+        finally { _layingOut = false; }
+    }
+
+    private void LayoutBoxes()
+    {
+        if (_layingOut) return;
+        _layingOut = true;
+        try
+        {
+            for (int i = 0; i < _boxes.Count && i < Grid.Columns.Count; i++)
+            {
+                var rect = Grid.GetColumnDisplayRectangle(i, false);
+                var box = _boxes[i];
+                box.Visible = Grid.Columns[i].Visible && rect.Width > 0;
+                box.Left = Math.Max(0, rect.Left);
+                box.Top = 3;
+                box.Width = Math.Max(24, rect.Width - 2);
+            }
+        }
+        finally { _layingOut = false; }
     }
 }
 

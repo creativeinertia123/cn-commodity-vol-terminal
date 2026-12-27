@@ -58,7 +58,7 @@ class SnapshotEngine:
         raw_df = pd.DataFrame(raw_rows)
         raw_meta = {"schema_version": "1.1.0", "product": product, "as_of": to_iso(as_of),
                     "captured_at": iso_now(), "source_meta": {k: v for k, v in meta.items() if k != "fut_contracts"},
-                    "source_attempts": source_attempts, "raw_row_count": len(raw_df), "vendor": "TqSdk"}
+                    "source_attempts": source_attempts, "raw_row_count": len(raw_df), "vendor": meta.get("vendor", "TqSdk")}
         raw_path, raw_hash = write_immutable_parquet(raw_df, self.artifacts_dir / "raw", f"{product}_{as_of.date()}", raw_meta)
 
         # Register TqSdk exchange master expiry dates into point-in-time master overrides (in memory).
@@ -192,7 +192,7 @@ class SnapshotEngine:
         clean_path, clean_hash = write_immutable_parquet(
             clean_df, self.artifacts_dir / "cleaned", f"{product}_{as_of.date()}",
             {"raw_hash": raw_hash, "rejects": len(rejects), "clean_count": len(clean_df), "as_of": to_iso(as_of),
-             "product": product, "vendor": "TqSdk"})
+             "product": product, "vendor": meta.get("vendor", "TqSdk")})
         n_sflag = sum(1 for c in cleaned if c["settlement_flag"])
         frac_sflag = n_sflag / max(len(cleaned), 1)
         health = "green" if len(cleaned) >= 10 and frac_sflag >= 0.5 and not attempts_failed(source_attempts) else ("amber" if len(cleaned) >= 10 else "red")

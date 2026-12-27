@@ -325,7 +325,7 @@ public sealed class MainForm : Form
     private void OnConnectionChanged(bool connected)
     {
         if (connected)
-            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.2.0\",\"panels\":[\"vol\",\"vrp\",\"skew\",\"spread\",\"greeks\",\"candidates\",\"health\"]}");
+            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.3.0\",\"panels\":[\"vol\",\"skew\",\"spread\",\"greeks\",\"candidates\",\"health\"]}");
         try
         {
             BeginInvoke(() => { _engineConnected = connected; UpdateStatusBar(); });
@@ -707,7 +707,7 @@ public sealed class MainForm : Form
         if (keyData == Keys.F5) { _ = _socket.SendAsync("{\"type\":\"command\",\"value\":\"RUN\"}"); return true; }
         if (keyData >= Keys.F1 && keyData <= Keys.F9)
         {
-            string[] ids = { "vol", "vrp", "skew", "spread", "greeks", "candidates", "health", "guide" };
+            string[] ids = { "vol", "skew", "spread", "greeks", "candidates", "health", "guide" };
             SwitchPanel(ids[keyData - Keys.F1]);
             return true;
         }

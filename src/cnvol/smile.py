@@ -153,12 +153,60 @@ def _svi_fit(F: float, T: float, K: np.ndarray, iv: np.ndarray, weights: np.ndar
             "butterfly_min_g": g_min, "restart_count": len(starts)}
 
 
+VOLLIB_MODELS = {
+    "BLACK": "black",
+    "BLACK_SCHOLES": "black_scholes",
+    "BLACK_SCHOLES_MERTON": "black_scholes_merton",
+}
+
+
+def _poly_iv(K: np.ndarray, F: float, params: dict[str, Any]) -> np.ndarray:
+    arr = np.asarray(K, dtype=float)
+    k = np.log(np.maximum(arr, 1e-12) / max(F, 1e-12))
+    out = params["a"] + params.get("b", 0.0) * k + params.get("c", 0.0) * k * k
+    return np.maximum(out, 0.005)
+
+
+def fit_vollib_smile(model: str, F: float, T: float, K: np.ndarray, P: np.ndarray, C: np.ndarray,
+                     weights: np.ndarray, r: float) -> dict[str, Any]:
+    """Per-strike implied vol from vollib's pricing model, then weighted quadratic smile in log-moneyness."""
+    from vollib.black.implied_volatility import implied_volatility as iv_black
+    from vollib.black_scholes.implied_volatility import implied_volatility as iv_bs
+    from vollib.black_scholes_merton.implied_volatility import implied_volatility as iv_bsm
+
+    ivs = np.full(len(K), np.nan, dtype=float)
+    for i in range(len(K)):
+        flag = "c" if C[i] else "p"
+        try:
+            if model == "BLACK":
+                iv = iv_black(float(P[i]), float(F), float(K[i]), float(r), float(T), flag)
+            elif model == "BLACK_SCHOLES":
+                iv = iv_bs(float(P[i]), float(F), float(K[i]), float(T), float(r), flag)
+            else:
+                iv = iv_bsm(float(P[i]), float(F), float(K[i]), float(T), float(r), float(r), flag)
+            if np.isfinite(iv) and 0.005 < float(iv) < 3.0:
+                ivs[i] = float(iv)
+        except Exception:
+            continue
+    ok = np.isfinite(ivs)
+    if int(np.sum(ok)) < 3:
+        raise RuntimeError(f"VOLLIB_{model}_INSUFFICIENT_VALID_IV")
+    k = np.log(np.maximum(K[ok], 1e-12) / max(F, 1e-12))
+    w = np.maximum(weights[ok], 1e-12)
+    A = np.column_stack([np.ones_like(k), k, k * k])
+    coef, *_ = np.linalg.lstsq(A * np.sqrt(w)[:, None], ivs[ok] * np.sqrt(w), rcond=None)
+    fitted = A @ coef
+    rmse = float(np.sqrt(np.mean(np.square(fitted - ivs[ok]))))
+    return {"params": {"a": float(coef[0]), "b": float(coef[1]), "c": float(coef[2]),
+                       "vollib_model": VOLLIB_MODELS.get(model, model.lower())},
+            "rmse_vol": rmse}
+
+
 def eval_model_slice(model: str, params: dict[str, Any], F: float, T: float, K: np.ndarray) -> np.ndarray:
     if model == "SABR":
         return sabr_iv(F, K, T, params["alpha"], params.get("beta", 0.5), params["rho"], params["nu"])
-    if model == "FLAT":
-        arr = np.asarray(K, dtype=float)
-        return np.full(arr.shape, float(params.get("iv", 0.25)), dtype=float)
+    if model in VOLLIB_MODELS:
+        return _poly_iv(K, F, params)
     return svi_iv(F, K, T, params["params"])
 
 

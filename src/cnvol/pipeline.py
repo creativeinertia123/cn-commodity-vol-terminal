@@ -738,9 +738,9 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
         badges = " ".join(f"{x['model']} Slice{i+1}" for i, x in enumerate(s.get("model_badges", []))) or "No slices"
         seam = s.get("seam_location")
         seam_txt = f"{fmt(seam.get('tenor_days'), 0)} days" if isinstance(seam, dict) else "No SVI seam"
-        oz, pz = ds.get("own_z", {}), ds.get("peer_z", {})
+        oz = ds.get("own_z", {})
         vrp_rows = [[fmt(ds.get("iv_30"), 4), fmt(ds.get("iv_60"), 4), fmt(ds.get("iv_90"), 4), fmt(ds.get("rv_30"), 4),
-                     fmt(ds.get("vrp_30"), 3), fmt(oz.get("vrp30"), 2), fmt(pz.get("vrp30"), 2)]]
+                     fmt(ds.get("vrp_30"), 3)]]
         skew_rows = [[fmt(ds.get("rr25"), 2), fmt(oz.get("rr25"), 2), fmt(ds.get("term_slope"), 2), ds.get("term_label") or ""]]
         spread_rows = [[x["near"], x["far"], fmt(x["spread"]), fmt(x["delta_d"]), fmt(x.get("z_ref")), "Yes" if x.get("stretch") else "No",
                         x.get("curve_shape", ""), x.get("price_basis", "")] for x in sp.get("pairs", [])]
@@ -762,8 +762,8 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
         products_view[p] = {
             "vol": {"rows": vol_rows, "badges": badges[:80], "seam": seam_txt, "model_rule": "Auto: SABR near, SVI far",
                     "model_choice": s.get("model_choice", "AUTO"), "models": list(CalibrationEngine.MODELS),
+                    "vrp_rows": vrp_rows, "vrp_headers": ["ATM 30D", "ATM 60D", "ATM 90D", "RV 30D", "VRP 30D"],
                     "chart": s.get("chart", {}), "stale_badge": ("Frozen" if h.get("limit_locked") else "Stale" if age_min > 60 else "Current")},
-            "vrp": {"rows": vrp_rows},
             "skew": {"rows": skew_rows, "note": SKEW_NOTE, "chart": {
                 "term_points": [{"expiry": sl["expiry"], "tenor_days": sl["tenor_days"],
                                  "skew_vol_pts": sl.get("skew_10pct_vol_points"), "atm_iv": sl.get("atm_iv"),
@@ -789,9 +789,8 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
         except Exception:
             return 0.0
     health_rows = [[p, (st.get("health") or {}).get("source", "")[:24],
-                    (st.get("health") or {}).get("data_vintage") or "", fmt(_age_min((st.get("health") or {}).get("last_run")), 0),
-                    str((st.get("health") or {}).get("reject_count", 0)), fmt((st.get("health") or {}).get("fit_ms"), 0),
-                    fmt((st.get("health") or {}).get("cycle_ms"), 0)] for p, st in sorted(full_state.get("products", {}).items())]
+                    (st.get("health") or {}).get("data_vintage") or (st.get("health") or {}).get("last_run", "")[:16]]
+                   for p, st in sorted(full_state.get("products", {}).items())]
     reg_opts = full_state.get("registry_options") or []
     release_info = full_state.get("release_review") or {"release_approved_aggregate": False, "block_reason": "HUMAN_REVIEW_REQUIRED"}
     return clean_json({"schema_version": SCHEMA_VERSION, "seq": int(full_state.get("seq", 0)),
