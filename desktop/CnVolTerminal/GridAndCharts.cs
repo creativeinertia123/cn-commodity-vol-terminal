@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using CnVolProtocol;
 
@@ -15,8 +16,8 @@ public sealed class BufferedGrid : DataGridView
     {
         VirtualMode = true;
         DoubleBuffered = true;
-        BackgroundColor = Color.FromArgb(12, 16, 20);
-        GridColor = Color.FromArgb(35, 45, 55);
+        BackgroundColor = UiTokens.Surface;
+        GridColor = UiTokens.Rule;
         BorderStyle = BorderStyle.None;
         AllowUserToAddRows = false;
         AllowUserToDeleteRows = false;
@@ -25,16 +26,22 @@ public sealed class BufferedGrid : DataGridView
         SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         MultiSelect = false;
         RowHeadersVisible = false;
-        ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+        ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+        ColumnHeadersHeight = 34;
+        RowTemplate.Height = 28;
         EnableHeadersVisualStyles = false;
-        ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(24, 32, 40);
-        ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(255, 190, 70);
-        ColumnHeadersDefaultCellStyle.Font = new Font("Consolas", 9f, FontStyle.Bold);
-        DefaultCellStyle.BackColor = Color.FromArgb(12, 16, 20);
-        DefaultCellStyle.ForeColor = Color.FromArgb(215, 225, 235);
-        DefaultCellStyle.Font = new Font("Consolas", 9f, FontStyle.Regular);
-        DefaultCellStyle.SelectionBackColor = Color.FromArgb(40, 65, 85);
-        DefaultCellStyle.SelectionForeColor = Color.White;
+        ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+        CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        ColumnHeadersDefaultCellStyle.BackColor = UiTokens.Toolbar;
+        ColumnHeadersDefaultCellStyle.ForeColor = UiTokens.Ink;
+        ColumnHeadersDefaultCellStyle.Font = UiTokens.TableHead;
+        ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
+        DefaultCellStyle.BackColor = UiTokens.Surface;
+        DefaultCellStyle.ForeColor = UiTokens.Ink;
+        DefaultCellStyle.Font = UiTokens.Body;
+        DefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
+        DefaultCellStyle.SelectionBackColor = UiTokens.Selection;
+        DefaultCellStyle.SelectionForeColor = UiTokens.Ink;
         CellValueNeeded += OnCellValueNeeded;
     }
 
@@ -45,7 +52,7 @@ public sealed class BufferedGrid : DataGridView
     public void SetData(string[] headers, IReadOnlyList<string[]> rows)
     {
         foreach (var h in headers)
-            if (!LabelRules.IsValidLabel(h)) throw new ArgumentException($"Invalid non-Guide label: {h}");
+            if (!LabelRules.IsValidLabel(h)) throw new ArgumentException($"Invalid label: {h}");
         _headers = headers.ToArray();
         _rows = rows;
         if (Columns.Count != _headers.Length)
@@ -56,6 +63,21 @@ public sealed class BufferedGrid : DataGridView
         else
         {
             for (int i = 0; i < _headers.Length; i++) Columns[i].HeaderText = _headers[i];
+        }
+        for (int col = 0; col < _headers.Length; col++)
+        {
+            bool numeric = rows.Count > 0;
+            foreach (var r in rows.Take(50))
+            {
+                if (col >= r.Length) continue;
+                var v = r[col].Replace("%", "").Replace("pct", "", StringComparison.OrdinalIgnoreCase).Trim();
+                if (v.Length == 0 || !double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                {
+                    numeric = false;
+                    break;
+                }
+            }
+            Columns[col].DefaultCellStyle.Alignment = numeric ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.MiddleLeft;
         }
         RowCount = _rows.Count;
         Invalidate();
@@ -81,12 +103,16 @@ public sealed class HeatmapControl : Control
 {
     private List<(int R, int C, double Value, double Norm)> _cells = new();
     private int _rows, _cols;
+    private readonly PaintBudgetTracker _paintTracker = new();
 
     public HeatmapControl()
     {
         DoubleBuffered = true;
-        BackColor = Color.FromArgb(12, 16, 20);
+        BackColor = UiTokens.Surface;
+        Font = UiTokens.Body;
     }
+
+    public double PaintP95 => _paintTracker.P95();
 
     public void SetCells(JsonArray? cells)
     {
@@ -112,29 +138,39 @@ public sealed class HeatmapControl : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        var sw = Stopwatch.StartNew();
         base.OnPaint(e);
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.None;
-        float cw = Math.Max(2f, (Width - 8f) / _cols);
-        float ch = Math.Max(2f, (Height - 8f) / _rows);
+        using var bg = new SolidBrush(UiTokens.Surface);
+        g.FillRectangle(bg, ClientRectangle);
+        float cw = Math.Max(2f, (Width - 4f) / _cols);
+        float ch = Math.Max(2f, (Height - 4f) / _rows);
         foreach (var (r, c, _, n) in _cells)
         {
-            int rr = (int)(30 + 200 * n), gg = (int)(40 + 120 * (1 - Math.Abs(n - 0.5) * 2)), bb = (int)(200 - 150 * n);
-            using var brush = new SolidBrush(Color.FromArgb(220, rr, gg, bb));
-            g.FillRectangle(brush, 4 + c * cw, 4 + r * ch, Math.Max(1f, cw - 1f), Math.Max(1f, ch - 1f));
+            Color col = UiTokens.Blend(UiTokens.Surface, UiTokens.Accent, n);
+            using var brush = new SolidBrush(col);
+            g.FillRectangle(brush, 2 + c * cw, 2 + r * ch, Math.Max(1f, cw - 1f), Math.Max(1f, ch - 1f));
         }
+        sw.Stop();
+        _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
     }
+
 }
 
 public sealed class PolylineControl : Control
 {
     private List<List<PointF>> _series = new();
+    private readonly PaintBudgetTracker _paintTracker = new();
 
     public PolylineControl()
     {
         DoubleBuffered = true;
-        BackColor = Color.FromArgb(12, 16, 20);
+        BackColor = UiTokens.Surface;
+        Font = UiTokens.Body;
     }
+
+    public double PaintP95 => _paintTracker.P95();
 
     public void SetPolylines(IEnumerable<JsonArray?> polylines)
     {
@@ -164,16 +200,27 @@ public sealed class PolylineControl : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        var sw = Stopwatch.StartNew();
         base.OnPaint(e);
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        Color[] palette = { Color.FromArgb(255, 190, 70), Color.FromArgb(60, 190, 230), Color.FromArgb(0, 205, 120), Color.FromArgb(220, 110, 230), Color.FromArgb(230, 90, 90), Color.FromArgb(180, 200, 255) };
+        using var bg = new SolidBrush(UiTokens.Surface);
+        g.FillRectangle(bg, ClientRectangle);
+        using var gridPen = new Pen(UiTokens.Rule, 1f);
+        for (int i = 1; i <= 3; i++)
+        {
+            float y = Height * i / 4f;
+            g.DrawLine(gridPen, 6, y, Math.Max(8, Width - 8), y);
+        }
         for (int i = 0; i < _series.Count; i++)
         {
-            using var pen = new Pen(palette[i % palette.Length], 1.5f);
+            var col = UiTokens.SeriesPalette[i % UiTokens.SeriesPalette.Length];
+            using var pen = new Pen(col, 2f);
             var scaled = _series[i].Select(p => new PointF(8 + p.X * Math.Max(10, Width - 16), Height - 8 - p.Y * Math.Max(10, Height - 16))).ToArray();
             if (scaled.Length >= 2) g.DrawLines(pen, scaled);
         }
+        sw.Stop();
+        _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
     }
 }
 
@@ -183,12 +230,17 @@ public static class PanelJson
     {
         var outRows = new List<string[]>();
         if (section?["rows"] is JsonArray arr)
-        {
             foreach (var item in arr)
-            {
                 if (item is JsonArray r) outRows.Add(r.Select(x => x?.ToString() ?? "").ToArray());
-            }
-        }
+        return outRows;
+    }
+
+    public static List<string[]> RootRows(JsonNode? root, string key)
+    {
+        var outRows = new List<string[]>();
+        if (root?[key] is JsonArray arr)
+            foreach (var item in arr)
+                if (item is JsonArray r) outRows.Add(r.Select(x => x?.ToString() ?? "").ToArray());
         return outRows;
     }
 }

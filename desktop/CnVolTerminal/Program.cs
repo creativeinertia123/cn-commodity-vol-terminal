@@ -16,6 +16,8 @@ internal static class Program
         var baseDir = AppContext.BaseDirectory;
         var settings = AppSettings.Load(baseDir);
         var engine = new EngineProcessManager(settings, baseDir);
+        // Kick engine process start in parallel with WinForms construction; no dumped seed market data is read.
+        _ = Task.Run(() => engine.TryStartLocalEngineIfNeededAsync());
         Application.Run(new MainForm(settings, engine, ColdStopwatch.ElapsedMilliseconds));
     }
 

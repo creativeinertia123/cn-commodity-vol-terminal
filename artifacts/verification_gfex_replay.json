@@ -1,0 +1,77 @@
+{
+  "gfex_lc_probe": {
+    "vendor": "tqsdk",
+    "exchange": "GFEX",
+    "trade_date": "2026-12-25",
+    "mode": "tqsdk_eod",
+    "option_rows": 1708,
+    "settlement_flag_count": 1708,
+    "last_price_as_settlement_count": 0,
+    "iv_official_nonnull_count": 0,
+    "iv_ours_inverted_count": 1699,
+    "iv_ours_median": 0.4098427884289753,
+    "settlement_errors": [],
+    "note": "TqSdk option quote payload omits official impliedVolatility so iv_official=null and iv_ours is computed by LR inversion on settlement (or last price when settlement missing)."
+  },
+  "offline_replay": {
+    "network_blocked_during_replay": true,
+    "network_calls_used": 0,
+    "products": {
+      "AL": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "CU": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "LH": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "M": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "MA": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "PP": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "SC": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 2
+      },
+      "TA": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      },
+      "ZN": {
+        "match": true,
+        "max_atm_iv_abs_diff_vs_archive": 0.0,
+        "network_calls_used": 0,
+        "runs_replayed_chronologically": 1
+      }
+    },
+    "all_match": true
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "case_id": "real_780da16ac4e34635",
+  "source": "real_run_trace",
+  "task": {
+    "as_of": "2026-12-25T23:15:00+08:00",
+    "decision": "Decide whether AL fitted volatility wings and spread signals merit desk review",
+    "evidence_rule": "as_of_available_sources_only_with_citations",
+    "prompt_version": "1.0.0",
+    "score_threshold": 0.8,
+    "task_id": "AL-20261225231500",
+    "universe": [
+      "AL"
+    ]
+  },
+  "as_of": "2026-12-25T23:15:00+08:00",
+  "input_contract_hash": "50c0b2bc87252fa17be3d348d0607cde23d36ecd3b79b097fea6bb14d2b7ff44",
+  "leakage_events_expected_zero": true
+}

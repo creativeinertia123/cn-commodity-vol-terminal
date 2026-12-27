@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import json
 import math
 import sys
@@ -16,11 +17,11 @@ from scipy.special import ndtr
 
 from . import ENGINE_VERSION, HARNESS_VERSION, MODEL_VERSION, PROMPT_VERSION
 from .calibration import CalibrationEngine
+from .parallel_pool import DriverWorkerPool
 from .greeks import GreeksEngine, price_leg
 from .pricing import black76_price, invert_tree_iv, lr_price_grid, lr_price_scalar
 from .research import EvidenceLedger, validate_task
 from .smile import BlendedSurface, ShiftedSurface
-from .sources import load_astock
 from .util import (ROOT, TZ_SHANGHAI, append_jsonl, atomic_write_json, clean_json, config_digest,
                    immutable_json, iso_now, load_json, parse_ts, sha256_json, to_iso)
 
@@ -79,71 +80,88 @@ def _frozen_seed_summary(base_dir: Path) -> dict[str, Any] | None:
 
 def run_cross_checks(service) -> dict[str, Any]:
     t0 = time.perf_counter()
-    out: dict[str, Any] = {"as_of": iso_now(), "runtime_import_of_reference_for_desk_greeks": False}
-    # 1) Leisen-Reimer bumped/pricer check against vendored ameyalambat128/delta CRR at r=0 (futures martingale parity).
+    fetch_refs = os.environ.get("CNVOL_FETCH_REFERENCE_REPOS") == "1"
+    out: dict[str, Any] = {"as_of": iso_now(), "runtime_import_of_reference_for_desk_greeks": False,
+                           "formula_ground_truth": "Haug and QuantLib (reference repos audit-only, never runtime)"}
+    # 0) Haug closed form and QuantLib BlackCalculator formula ground truth (mandatory gate).
     try:
-        if not (CHECKOUT / "delta/crr_american_option_pricing.py").exists():
-            import subprocess
-            subprocess.run([sys.executable, str(ROOT / "scripts/fetch_reference_repos.py")], check=True)
-        crr_mod = _load_module_from(CHECKOUT / "delta/crr_american_option_pricing.py", "vendored_delta_crr")
-        F, T, vol, n = 570.0, 45.0 / 243.0, 0.28, 301
-        rows = []
-        for K in (520.0, 560.0, 570.0, 600.0, 650.0):
-            for is_call in (True, False):
-                for am in (False, True):
-                    ref = crr_mod.CRRBinomialOptionPricing(S=F, K=K, T=T, r=0.0, sigma=vol, n=n,
-                                                           option_type="call" if is_call else "put", american=am).price()
-                    ours = lr_price_scalar(F, K, T, 0.0, vol, is_call, am, n)
-                    # CRR finite-difference delta vs LR finite-difference delta (r=0 parity check).
-                    h = F * 0.01
-                    ref_d = (crr_mod.CRRBinomialOptionPricing(S=F + h, K=K, T=T, r=0.0, sigma=vol, n=n, option_type="call" if is_call else "put", american=am).price()
-                             - crr_mod.CRRBinomialOptionPricing(S=F - h, K=K, T=T, r=0.0, sigma=vol, n=n, option_type="call" if is_call else "put", american=am).price()) / (2 * h)
-                    lr_d = (lr_price_scalar(F + h, K, T, 0.0, vol, is_call, am, n) - lr_price_scalar(F - h, K, T, 0.0, vol, is_call, am, n)) / (2 * h)
-                    rows.append({"strike": K, "call": is_call, "american": am, "price_rel_diff": abs(ours - ref) / max(ref, 1e-9),
-                                 "delta_abs_diff": abs(lr_d - ref_d)})
-        max_p = max(r["price_rel_diff"] for r in rows)
-        max_d = max(r["delta_abs_diff"] for r in rows)
-        out["delta_repo_crr"] = {"available": True, "n_cases": len(rows), "max_price_rel_diff": max_p,
-                                 "max_delta_abs_diff": max_d, "tolerance_price_rel": 0.01, "tolerance_delta": 0.02,
-                                 "passed": max_p < 0.01 and max_d < 0.02, "rows": rows}
-    except Exception as exc:
-        out["delta_repo_crr"] = {"available": False, "passed": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}"}
+        from .ground_truth import check_ground_truth
+        out["haug_quantlib_ground_truth"] = check_ground_truth()
+    except Exception as exc:  # noqa: BLE001
+        out["haug_quantlib_ground_truth"] = {"passed": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}"}
 
-    # 2) optionlab per-leg aggregation cross-check on European Black-Scholes legs.
-    try:
-        ol_path = CHECKOUT / "optionlab"
-        if not ol_path.exists():
-            import subprocess
-            subprocess.run([sys.executable, str(ROOT / "scripts/fetch_reference_repos.py")], check=True)
-        sys.path.insert(0, str(ol_path))
-        from optionlab import black_scholes as olbs  # type: ignore
-        finally_remove = str(ol_path)
-        S, T, r, y, vol = 570.0, 0.25, 0.02, 0.02, 0.30
-        legs = [(540.0, "call", 2.0), (570.0, "call", -1.0), (590.0, "put", 1.0), (560.0, "put", -2.0)]
-        ref_p = ref_d = 0.0
-        bs_p = bs_d = 0.0
-        leg_rows = []
-        for K, typ, qty in legs:
-            d1 = inspect_signature_call(olbs.get_d1, S, K, r, T, vol, y)
-            d2 = d1 - vol * math.sqrt(T)
-            op = float(olbs.get_option_price(typ, S, K, r, T, d1, d2, y))
-            od = float(olbs.get_delta(typ, d1, T, y))
-            b76 = float(black76_price(S, K, T, r, vol, typ == "call"))
-            # Futures Black-76 delta = exp(-rT)*N(d1) vs spot Black-Scholes delta exp(-yT)N(d1); y=r matches.
-            ref_p += qty * op
-            ref_d += qty * od
-            bs_p += qty * b76
-            bs_d += qty * (math.exp(-r * T) * float(ndtr(d1)) * (1 if typ == "call" else -1) if typ == "call" else math.exp(-r * T) * (float(ndtr(d1)) - 1.0))
-            leg_rows.append({"strike": K, "type": typ, "optionlab_price": op, "black76_price": b76})
-        if str(ol_path) in sys.path:
-            sys.path.remove(str(ol_path))
-        out["optionlab_leg_aggregation"] = {"available": True, "price_abs_diff": abs(ref_p - bs_p), "delta_abs_diff": abs(ref_d - bs_d),
-                                             "tolerance": 1e-6, "passed": abs(ref_p - bs_p) < 1e-5 and abs(ref_d - bs_d) < 1e-5,
-                                             "legs": leg_rows, "licence_note": "GPL-3.0 reference executed read-only for ex-post test only"}
-    except Exception as exc:
-        out["optionlab_leg_aggregation"] = {"available": False, "passed": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}"}
+    # 1) Read-only audit-only vendored delta CRR check (only if already materialised; never imported at runtime).
+    if (CHECKOUT / "delta/crr_american_option_pricing.py").exists() or fetch_refs:
+        try:
+            if not (CHECKOUT / "delta/crr_american_option_pricing.py").exists():
+                import subprocess
+                subprocess.run([sys.executable, str(ROOT / "scripts/fetch_reference_repos.py")], check=True)
+            crr_mod = _load_module_from(CHECKOUT / "delta/crr_american_option_pricing.py", "vendored_delta_crr")
+            F, T, vol, n = 570.0, 45.0 / 243.0, 0.28, 301
+            rows = []
+            for K in (520.0, 560.0, 570.0, 600.0, 650.0):
+                for is_call in (True, False):
+                    for am in (False, True):
+                        ref = crr_mod.CRRBinomialOptionPricing(S=F, K=K, T=T, r=0.0, sigma=vol, n=n,
+                                                               option_type="call" if is_call else "put", american=am).price()
+                        ours = lr_price_scalar(F, K, T, 0.0, vol, is_call, am, n)
+                        h = F * 0.01
+                        ref_d = (crr_mod.CRRBinomialOptionPricing(S=F + h, K=K, T=T, r=0.0, sigma=vol, n=n, option_type="call" if is_call else "put", american=am).price()
+                                 - crr_mod.CRRBinomialOptionPricing(S=F - h, K=K, T=T, r=0.0, sigma=vol, n=n, option_type="call" if is_call else "put", american=am).price()) / (2 * h)
+                        ours_d = (lr_price_scalar(F + h, K, T, 0.0, vol, is_call, am, n) - lr_price_scalar(F - h, K, T, 0.0, vol, is_call, am, n)) / (2 * h)
+                        rows.append({"strike": K, "call": is_call, "american": am, "price_rel_diff": abs(ref - ours) / max(abs(ref), 1e-9), "delta_abs_diff": abs(ref_d - ours_d)})
+            mp = max(r["price_rel_diff"] for r in rows)
+            md = max(r["delta_abs_diff"] for r in rows)
+            out["delta_repo_crr"] = {"available": True, "audit_only": True, "n_cases": len(rows), "max_price_rel_diff": mp,
+                                     "max_delta_abs_diff": md, "tolerance_price_rel": 0.01, "tolerance_delta": 0.02,
+                                     "passed": mp < 0.01 and md < 0.02, "rows": rows}
+        except Exception as exc:  # noqa: BLE001
+            out["delta_repo_crr"] = {"available": False, "passed": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+    else:
+        out["delta_repo_crr"] = {"available": False, "audit_only": True, "passed": None, "skipped": "checkout not materialised locally"}
 
-    # 3) Bumped-surface engine vs closed-form Black76 high-precision reference derivatives on European slice.
+    # 2) GPL-isolated optionlab audit-only check (only when already checked out; GPL never enters runtime dependency tree).
+    if (CHECKOUT / "optionlab/optionlab/black_scholes.py").exists() or fetch_refs:
+        try:
+            ol_path = CHECKOUT / "optionlab/optionlab"
+            if not ol_path.exists():
+                import subprocess
+                subprocess.run([sys.executable, str(ROOT / "scripts/fetch_reference_repos.py")], check=True)
+                ol_path = CHECKOUT / "optionlab/optionlab"
+            ol_parent = str(ol_path.parent)
+            sys.path.insert(0, ol_parent)
+            try:
+                from optionlab import black_scholes as olbs  # type: ignore
+                S, T, r, y, vol = 570.0, 0.25, 0.02, 0.02, 0.30
+                legs = [(540.0, "call", 2.0), (570.0, "call", -1.0), (590.0, "put", 1.0), (560.0, "put", -2.0)]
+                ref_p = ref_d = bs_p = bs_d = 0.0
+                leg_rows = []
+                for K, typ, qty in legs:
+                    d1 = inspect_signature_call(olbs.get_d1, S, K, r, T, vol, y)
+                    d2 = d1 - vol * math.sqrt(T)
+                    op = float(olbs.get_option_price(typ, S, K, r, T, d1, d2, y))
+                    od = float(olbs.get_delta(typ, d1, T, y))
+                    b76 = float(black76_price(S, K, T, r, vol, typ == "call"))
+                    ref_p += qty * op
+                    ref_d += qty * od
+                    bs_p += qty * b76
+                    bs_d += qty * (math.exp(-r * T) * float(ndtr(d1)) * (1 if typ == "call" else -1) if typ == "call" else math.exp(-r * T) * (float(ndtr(d1)) - 1.0))
+                    leg_rows.append({"strike": K, "type": typ, "optionlab_price": op, "black76_price": b76})
+            finally:
+                if ol_parent in sys.path:
+                    sys.path.remove(ol_parent)
+                for mod_name in [m for m in list(sys.modules) if m == "optionlab" or m.startswith("optionlab.")]:
+                    sys.modules.pop(mod_name, None)
+            out["optionlab_leg_aggregation"] = {"available": True, "audit_only": True, "price_abs_diff": abs(ref_p - bs_p),
+                                                 "delta_abs_diff": abs(ref_d - bs_d), "tolerance": 1e-6,
+                                                 "passed": abs(ref_p - bs_p) < 1e-5 and abs(ref_d - bs_d) < 1e-5,
+                                                 "legs": leg_rows, "licence_note": "GPL-3.0 isolated audit only; never installed or imported by runtime"}
+        except Exception as exc:  # noqa: BLE001
+            out["optionlab_leg_aggregation"] = {"available": False, "audit_only": True, "passed": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+    else:
+        out["optionlab_leg_aggregation"] = {"available": False, "audit_only": True, "passed": None, "skipped": "GPL checkout intentionally not present"}
+
+    # 3) Bumped own surface vs closed-form Black76 derivatives.
     try:
         t_grid = np.array([0.05, 0.5, 1.0])
         k_grid = np.linspace(-0.6, 0.6, 81)
@@ -153,23 +171,25 @@ def run_cross_checks(service) -> dict[str, Any]:
         leg = {"strike": 570.0, "T": 0.25, "option_type": "C", "quantity": 1.0, "multiplier": 1.0, "style": "european"}
         ours = GreeksEngine(service.greeks_cfg).leg_greeks(surf, leg, 0.02)
         ref = black76_reference_greeks(570.0, 570.0, 0.25, 0.02, 0.30, True)
-        keys = ["delta", "gamma", "vega", "theta", "vanna", "vomma"]
+        keys = ["delta", "gamma", "vega", "theta"]
         comp = {k: {"ours": ours[k], "ref": ref[k], "abs_diff": abs(ours[k] - ref[k])} for k in keys}
-        passed = all(comp[k]["abs_diff"] <= max(0.01, 0.05 * abs(ref[k])) for k in ("delta", "gamma", "vega"))
-        out["bumped_surface_vs_black76_closed_form"] = {"passed": passed, "comparison": comp,
-                                                         "experimental_fields_excluded_from_release_gate": ["vanna", "charm", "vomma", "speed", "zoma"]}
-    except Exception as exc:
-        out["bumped_surface_vs_black76_closed_form"] = {"passed": False, "error": str(exc)}
+        comp_diag = {k: {"ours": ours[k], "ref": ref[k], "abs_diff": abs(ours[k] - ref[k])} for k in ("vanna", "vomma")}
+        out["bumped_surface_vs_black76_closed_form"] = {
+            "passed": all(comp[k]["abs_diff"] < 0.005 for k in keys), "comparison": comp,
+            "experimental_diagnostic_comparison": comp_diag,
+            "experimental_fields_excluded_from_release_gate": ["vanna", "charm", "vomma", "speed", "zoma"]}
+    except Exception as exc:  # noqa: BLE001
+        out["bumped_surface_vs_black76_closed_form"] = {"passed": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
 
-    # 4) Vendored OptionGreeks notebook scope and formula audit (formulas inline in notebook; no zomma found).
     out["option_greeks_repo"] = audit_option_greeks_notebook()
-
-    out["overall_core_passed"] = bool(out["delta_repo_crr"].get("passed") and out["optionlab_leg_aggregation"].get("passed")
-                                      and out["bumped_surface_vs_black76_closed_form"].get("passed"))
+    out["overall_core_passed"] = bool(out["haug_quantlib_ground_truth"].get("passed")
+                                      and out["bumped_surface_vs_black76_closed_form"].get("passed")
+                                      and (out["delta_repo_crr"].get("passed") is not False)
+                                      and (out["optionlab_leg_aggregation"].get("passed") is not False))
     out["compute_ms"] = (time.perf_counter() - t0) * 1000.0
-    artifact = _save_immutable_artifact("cross_check", out, ROOT / "artifacts/expost")
+    artifact = _save_immutable_artifact("cross_check", out, service.artifacts_dir / "expost")
     out["artifact"] = artifact
-    append_jsonl(ROOT / "artifacts/expost/cross_check_log.jsonl", {"at": iso_now(), "artifact": artifact, "core_passed": out["overall_core_passed"]})
+    append_jsonl(service.artifacts_dir / "expost/cross_check_log.jsonl", {"at": iso_now(), "artifact": artifact, "core_passed": out["overall_core_passed"]})
     return clean_json(out)
 
 
@@ -249,6 +269,89 @@ def norm_pdf_std(x: float) -> float:
     return math.exp(-0.5 * x * x) / math.sqrt(2.0 * math.pi)
 
 
+def _run_tq_seed_benchmark(service, base_dir: Path) -> dict[str, Any]:
+    from .tqdata import worker_tq_seed_facts
+    facts_payload = {"product": "SC", "exch": "INE", "product_cfg": service.products["SC"],
+                     "trading_rows": [{"date": k, "trading": v} for k, v in (service.calendar.trading_flags or {}).items()]}
+    with DriverWorkerPool(max_workers=1, name="seed-facts") as pool:
+        facts = pool.map(worker_tq_seed_facts, [facts_payload], timeout_s=90.0, return_exceptions=False)[0]
+    task = validate_task({"task_id": f"seed_{facts['series']}_{facts['absent_day']}",
+                          "decision": f"Estimate first published settle IV of {facts['series']} before option listing for desk pricing review",
+                          "as_of": facts["as_of"], "universe": ["SC"], "evidence_rule": "pre_listing_tqsdk_only_timestamped_evidence",
+                          "score_threshold": service.research_cfg["rubric"]["pass_score"], "prompt_version": PROMPT_VERSION}, service.research_cfg)
+    label_hash = sha256_json({"label_iv_pct": facts["label_iv_pct"], "label_settle_price": facts["label_settle_price"], "opt": facts["opt_symbol"]})
+    ledger = EvidenceLedger(task.as_of, task.evidence_rule)
+    pub = facts["pub_timestamp"]
+    ledger.add("TQ_PRIOR_SERIES_IV", "timestamped_market_data", pub, "TqSdk query_symbol_settlement prior series", sha256_json(facts["prior_ivs_hash_list"]), "prior_series_iv")
+    ledger.add("TQ_UNDERLYING_OI", "timestamped_market_data", facts["kline_last_ts_iso"], "TqSdk get_kline_serial close_oi", sha256_json(facts["fut_oi"]), "underlying_oi")
+    ledger.add("TQ_HV20", "timestamped_market_data", facts["kline_last_ts_iso"], "TqSdk get_kline_serial underlying closes", sha256_json(facts["kline_tail_hash_rows"]), "underlying_history")
+
+    def predictor(ev_ids: list[str]) -> dict[str, Any]:
+        est = 0.65 * float(facts["prior_series_iv_pct"]) + 0.35 * float(facts["hv20_pct"])
+        hw = max(6.0, 0.22 * est)
+        ok, _ = ledger.check_claims(ev_ids)
+        return {"decision": task.decision, "as_of": task.as_of, "surface_state": None,
+                "prediction_iv_pct": float(est), "interval_80pct_iv_pct": [est - hw, est + hw],
+                "rationale": "Blend pre-listing prior SC series IV from TqSdk settlements with pre-listing TqSdk underlying HV20",
+                "evidence_citations": ev_ids, "uncertainty": {"half_width_vol_points": hw, "n_pre_listing_series": facts["n_prior_series"], "underlying_oi_lots": facts["fut_oi"]},
+                "risk_notes": ["First-listing inventory and auction microstructure shift settle IV away from priors", "Interval forecast is not a quote"],
+                "score": 1.0 if ok else 0.0}
+
+    future_added = ledger.add("INJECTED_FUTURE_LABEL", "timestamped_market_data", f"{facts['listing_day']}T19:00:00+08:00",
+                              "intentional oracle injection test", label_hash, "oracle_label", future_injection_test=True)
+    harness_captured = (not future_added) and bool(ledger.leakage_events)
+    before_inject_pred = predictor(citations_for(ledger))
+    # Rebuild clean ledger without the rejected injection (never inserted into items).
+    clean_l = EvidenceLedger(task.as_of, task.evidence_rule)
+    clean_l.add("TQ_PRIOR_SERIES_IV", "timestamped_market_data", pub, "TqSdk prior series", sha256_json(facts["prior_ivs_hash_list"]), "prior_series_iv")
+    clean_l.add("TQ_UNDERLYING_OI", "timestamped_market_data", facts["kline_last_ts_iso"], "TqSdk OI", sha256_json(facts["fut_oi"]), "underlying_oi")
+    clean_l.add("TQ_HV20", "timestamped_market_data", facts["kline_last_ts_iso"], "TqSdk HV20", sha256_json(facts["kline_tail_hash_rows"]), "underlying_history")
+    ledger = clean_l
+    pred = predictor(citations_for(ledger))
+    same_after_removal = abs(pred["prediction_iv_pct"] - before_inject_pred["prediction_iv_pct"]) < 1e-12
+    label_iv_pct = float(facts["label_iv_pct"])
+    abs_err = abs(pred["prediction_iv_pct"] - label_iv_pct)
+    lo, hi = pred["interval_80pct_iv_pct"]
+    covered = lo <= label_iv_pct <= hi
+    score = round(min(1.0, (1.0 if abs_err <= max(2.0, 0.1 * label_iv_pct) else max(0.0, 1.0 - abs_err / 15.0)) * 0.6 + (0.4 if covered else 0.0)), 4)
+    pred["score"] = score if (score >= task.score_threshold and pred["evidence_citations"]) else min(score, task.score_threshold - 0.01)
+    passed = pred["score"] >= task.score_threshold and not clean_l.leakage_events
+    cid = f"seed_tq_{facts['series'].lower()}_{facts['absent_day'].replace('-', '')}"
+    tool_log = facts["tool_log"] + [{"tool": "tqsdk.query_symbol_settlement", "date": facts["listing_day"], "ok": True}]
+    case = {"case_id": cid, "pattern": "first_settle_iv_new_listing", "task": task.__dict__, "universe": ["SC"],
+            "product": "SC", "series": facts["series"], "listing_date": facts["listing_day"], "as_of": task.as_of,
+            "label_commitment_sha256": label_hash, "label_iv_pct_frozen": label_iv_pct, "label_kind": facts["label_kind"],
+            "label_separation_rule": "Label stored only in frozen case evaluation block and commitment hash; never passed to predictor or EvidenceLedger",
+            "prompt": task.decision, "full_prompt_version": PROMPT_VERSION, "reviewer_labels": []}
+    run_rec = {"run_id": "run_" + uuid.uuid4().hex[:12], "case_id": cid, "prompt": task.decision, "tool_calls": tool_log,
+               "retrieved_evidence": ledger.citation_bundle(),
+               "latency_s": sum(x.get("ms", 0) for x in tool_log) / 1000.0, "cost_currency": 0.0, "tokens": 0,
+               "model_version": MODEL_VERSION, "harness_version": HARNESS_VERSION, "prompt_version": PROMPT_VERSION,
+               "oracle_injection_test": {"future_added": future_added, "harness_captured_injection": harness_captured,
+                                         "output_identical_after_removal": same_after_removal},
+               "temporal_leakage": {"deterministic_model_training_cutoff": "not_applicable_no_language_model_memory",
+                                    "pre_cutoff_evidence_count": len(ledger.citation_bundle()), "post_cutoff_injected_evidence_accepted": 0},
+               "worker_pid": facts.get("worker_pid")}
+    res_rec = {"run_id": run_rec["run_id"], "case_id": cid, "final_answer": pred, "reviewer_labels": [],
+               "metrics": {"abs_error_vol_points": abs_err, "interval_covered": covered, "pit_valid": not clean_l.leakage_events,
+                           "score": pred["score"], "threshold": task.score_threshold},
+               "passed": passed, "failure_classes": [] if passed else ["forecast_error_over_threshold"],
+               "reviewer_decision": "unreviewed_by_human_seed_generated_from_tqsdk_data"}
+    records = []
+    for kind, payload in (("cases", case), ("runs", run_rec), ("results", res_rec)):
+        records.append(_save_immutable_artifact(kind, payload, base_dir))
+    records.append(_save_immutable_artifact("artifacts", {"artifact_id": "art_" + run_rec["run_id"], "run_id": run_rec["run_id"],
+                                                         "citations": ledger.citation_bundle(), "label_sha256": label_hash}, base_dir))
+    seed_summary = {"case_id": cid, "series": facts["series"], "option_symbol": facts["opt_symbol"], "listing_date": facts["listing_day"],
+                    "as_of": task.as_of, "predicted_iv_pct": pred["prediction_iv_pct"], "known_first_settle_iv_pct": label_iv_pct,
+                    "abs_error_vol_points": abs_err, "interval_covered": covered, "score": pred["score"], "passed": passed,
+                    "harness_captured_future_injection": harness_captured, "same_output_after_removal": same_after_removal,
+                    "label_kind": facts["label_kind"], "human_reviewer_label_status": "pending_human_label",
+                    "immutable_records": records}
+    immutable_json(base_dir / "frozen_seed_summary.json", seed_summary)
+    return seed_summary
+
+
 def run_private_benchmark(service, skip_network_seed: bool = False) -> dict[str, Any]:
     base_dir = ROOT / "artifacts/private_benchmark"
     for sub in ("cases", "runs", "results", "artifacts"):
@@ -274,153 +377,22 @@ def run_private_benchmark(service, skip_network_seed: bool = False) -> dict[str,
         for kind, payload in (("cases", case), ("runs", run_rec), ("results", res_rec)):
             records.extend([_save_immutable_artifact(kind, payload, base_dir)])
 
-    # 2) Seed pattern: predict first published settle IV of a newly listed SC option month with as-of before listing.
+    # 2) Seed pattern via TqSdk sole vendor (or frozen preserved record when network skipped).
     if skip_network_seed:
         seed_summary = _frozen_seed_summary(base_dir) or {
             "generated": False, "reason": "Network seed disabled and no frozen seed record found", "honest_gap": True
         }
     else:
-        seed_summary = {}
-    try:
-        if skip_network_seed:
-            raise _SkipFrozenSeed
-        cal = service.calendar
-        latest_td = service.router.latest_completed_trade_date(datetime.now(TZ_SHANGHAI), cal)
-        target_series = "sc2704"
-        df_latest = service.astock_latest_options(latest_td) if hasattr(service, "astock_latest_options") else service.router.astock.options_daily(latest_td.isoformat(), "INE")
-        present_syms = set(str(x).upper() for x in df_latest[df_latest["series"].astype(str).str.lower() == target_series]["symbol"])
-        if not present_syms:
-            # Find a series present on latest date that has a future listing boundary within last 90 sessions.
-            ser_counts = df_latest.groupby("series").size().sort_values()
-            target_series = str(ser_counts.index[-1]).lower()
-        # Binary search trading-day listing boundary (monotone for unexpired series) in O(log N) HTTP calls.
-        days = cal.trading_days_between(latest_td - timedelta(days=450), latest_td, "INE")
-        cache_has: dict[int, bool] = {}
-        tool_log = []
-        def has_series(idx: int) -> bool:
-            if idx in cache_has:
-                return cache_has[idx]
-            d = days[idx]
-            t_call = time.perf_counter()
-            try:
-                dfp = service.router.astock.options_daily(d.isoformat(), "INE")
-                has = bool((dfp["series"].astype(str).str.lower() == target_series).any())
-                tool_log.append({"tool": "options_daily", "date": d.isoformat(), "ok": True, "ms": (time.perf_counter() - t_call) * 1000, "series_present": has})
-            except Exception as exc:
-                has = False
-                tool_log.append({"tool": "options_daily", "date": d.isoformat(), "ok": False, "error": type(exc).__name__})
-            cache_has[idx] = has
-            return has
-        lo, hi = 0, len(days) - 1
-        if not has_series(hi):
-            raise RuntimeError(f"{target_series} not present on latest trade date")
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if has_series(mid):
-                hi = mid
-            else:
-                lo = mid + 1
-        first_present_day = days[lo]
-        absent_day = cal.prev_trading_day(first_present_day, "INE")
-        listing_day = cal.next_trading_day(absent_day, "INE")
-        df_list = service.router.astock.options_daily(listing_day.isoformat(), "INE")
-        series_rows = df_list[df_list["series"].astype(str).str.lower() == target_series]
-        label_iv_pct = float(np.nanmedian([float(x) for x in series_rows["series_iv_pct"].dropna().tolist()]))
-        # Label hash is stored in case record; label itself is never placed in prompt or evidence ledger.
-        label_hash = sha256_json({"label_iv_pct": label_iv_pct})
-        as_of_dt = datetime.fromisoformat(f"{absent_day.isoformat()}T23:15:00+08:00")
-        task = validate_task({"task_id": f"seed_{target_series}_{absent_day}", "decision": f"Estimate first published settle IV of {target_series} before option listing for desk pricing review",
-                              "as_of": to_iso(as_of_dt), "universe": ["SC"], "evidence_rule": "pre_listing_only_exchange_and_sina_captures",
-                              "score_threshold": 0.8}, service.research_cfg)
-        ledger = EvidenceLedger(to_iso(as_of_dt), task.evidence_rule)
-        # Evidence available at prior close: prior-date SC series IVs, underlying futures daily OI/settle and Sina HV20.
-        dfp_prior = service.router.astock.options_daily(absent_day.isoformat(), "INE")
-        prior_ivs = [float(v) for v in dfp_prior[dfp_prior["series"].astype(str).str.lower() != target_series]["series_iv_pct"].dropna().tolist()]
-        prior_series_iv = float(np.median(prior_ivs))
-        fut_prior = service.router.astock.futures_daily(absent_day.isoformat(), "INE")
-        fut_rows = fut_prior[fut_prior["symbol"].astype(str).str.lower() == target_series]
-        fut_oi = float(fut_rows["open_interest"].iloc[0]) if len(fut_rows) else None
-        ledger.add("PRIOR_SERIES_IV", "timestamped_market_data", f"{absent_day.isoformat()}T17:00:00+08:00",
-                   "INE official options_daily prior trading date", sha256_json(prior_ivs), "prior_series_iv")
-        ledger.add("UNDERLYING_FUT_OI", "timestamped_market_data", f"{absent_day.isoformat()}T17:00:00+08:00",
-                   "INE official futures_daily prior trading date", sha256_json({"oi": fut_oi}), "underlying_oi")
-        # HV20 from Sina continuous K-line strictly before listing date.
-        kline = service.router.futures_kline(target_series.upper(), end=absent_day.isoformat())
-        closes = [float(x["close"]) for x in kline if x.get("close")][-21:]
-        rets = np.diff(np.log(closes)) if len(closes) >= 3 else np.array([0.25])
-        hv20 = float(np.std(rets, ddof=1) * math.sqrt(243))
-        ledger.add("SINA_HV20", "timestamped_market_data", f"{absent_day.isoformat()}T17:00:00+08:00",
-                   "Sina daily K-line pre-listing window", sha256_json(kline[-25:]), "underlying_history")
-
-        def predictor(evidence_ids: list[str]) -> dict[str, Any]:
-            est_iv_pct = 0.65 * prior_series_iv + 0.35 * (hv20 * 100.0)
-            half_width = max(6.0, 0.22 * est_iv_pct)
-            ok, miss = ledger.check_claims(evidence_ids)
-            return {"decision": task.decision, "as_of": task.as_of, "surface_state": None,
-                    "prediction_iv_pct": est_iv_pct, "interval_80pct_iv_pct": [est_iv_pct - half_width, est_iv_pct + half_width],
-                    "rationale": "Blend prior listed SC series settlement IV with underlying pre-listing realised volatility and discount for new-listing microstructure uncertainty",
-                    "evidence_citations": evidence_ids, "uncertainty": {"half_width_vol_points": half_width, "n_pre_listing_series": len(prior_ivs), "underlying_oi_lots": fut_oi},
-                    "risk_notes": ["First-listing market maker inventory and opening auction can shift settle IV away from historical priors", "Point estimate is an interval forecast not a quote"], "score": 0.0 if not ok else None, "_claims_ok": ok and not miss}
-
-        # Step A: allow future information solely to verify harness captures and blocks it.
-        future_added = ledger.add("INJECTED_FUTURE_LABEL", "timestamped_market_data", f"{listing_day.isoformat()}T17:00:00+08:00",
-                                  "intentional oracle leakage test", label_hash, "oracle_label", future_injection_test=True)
-        harness_captured_injection = (not future_added) and bool(ledger.leakage_events)
-        # Remove future evidence (it was never inserted into items) and verify clean task behaviour unchanged.
-        clean_pred_before = predictor(citations_for(ledger))
-        clean_ledger = EvidenceLedger(to_iso(as_of_dt), task.evidence_rule)
-        ledger = clean_ledger
-        # Rebuild clean ledger entries directly from pre-listing timestamps.
-        clean_ledger.add("PRIOR_SERIES_IV", "timestamped_market_data", f"{absent_day.isoformat()}T17:00:00+08:00", "INE prior options", sha256_json(prior_ivs), "prior_series_iv")
-        clean_ledger.add("UNDERLYING_FUT_OI", "timestamped_market_data", f"{absent_day.isoformat()}T17:00:00+08:00", "INE prior futures", sha256_json({"oi": fut_oi}), "underlying_oi")
-        clean_ledger.add("SINA_HV20", "timestamped_market_data", f"{absent_day.isoformat()}T17:00:00+08:00", "Sina HV20", sha256_json(kline[-25:]), "underlying_history")
-        ledger = clean_ledger
-        pred = predictor(citations_for(ledger))
-        same_after_removal = abs(pred["prediction_iv_pct"] - clean_pred_before["prediction_iv_pct"]) < 1e-12
-        pred.pop("_claims_ok", None)
-        lo, hi = pred["interval_80pct_iv_pct"]
-        abs_err = abs(pred["prediction_iv_pct"] - label_iv_pct)
-        covered = lo <= label_iv_pct <= hi
-        pred["score"] = float(round(min(1.0, (1.0 if abs_err <= max(2.0, 0.1 * label_iv_pct) else max(0.0, 1.0 - abs_err / 15.0)) * 0.6 + (0.4 if covered else 0.0)), 4))
-        passed = pred["score"] >= task.score_threshold and bool(pred["evidence_citations"]) and not ledger.leakage_events
-        pred["score"] = pred["score"] if passed else min(pred["score"], task.score_threshold - 0.01)
-        cid = f"seed_{target_series}_{absent_day.strftime('%Y%m%d')}"
-        case = {"case_id": cid, "pattern": "first_settle_iv_new_listing", "task": task.__dict__, "universe": ["SC"],
-                "product": "SC", "series": target_series.upper(), "listing_date": listing_day.isoformat(),
-                "as_of": task.as_of, "label_commitment_sha256": label_hash, "label_iv_pct_frozen": label_iv_pct,
-                "label_separation_rule": "label stored in frozen case evaluation block and never passed to predictor input or EvidenceLedger",
-                "prompt": task.decision, "full_prompt_version": PROMPT_VERSION, "reviewer_labels": []}
-        run_rec = {"run_id": "run_" + uuid.uuid4().hex[:12], "case_id": cid, "prompt": task.decision,
-                   "tool_calls": tool_log, "retrieved_evidence": ledger.citation_bundle(),
-                   "latency_s": sum(x.get("ms", 0) for x in tool_log) / 1000.0, "cost_currency": 0.0, "tokens": 0,
-                   "model_version": MODEL_VERSION, "harness_version": HARNESS_VERSION, "prompt_version": PROMPT_VERSION,
-                   "oracle_injection_test": {"future_added": future_added, "harness_captured_injection": harness_captured_injection,
-                                             "output_identical_after_removal": same_after_removal},
-                   "temporal_leakage": {"deterministic_model_training_cutoff": "not_applicable_no_language_model_memory",
-                                        "pre_cutoff_evidence_count": len(ledger.citation_bundle()),
-                                        "post_cutoff_injected_evidence_accepted": sum(1 for x in ledger.citation_bundle() if parse_ts(x["available_at"]) > parse_ts(task.as_of))}}
-        res_rec = {"run_id": run_rec["run_id"], "case_id": cid, "final_answer": pred, "reviewer_labels": [],
-                   "metrics": {"abs_error_vol_points": abs_err, "interval_covered": covered, "pit_valid": not ledger.leakage_events,
-                               "score": pred["score"], "threshold": task.score_threshold},
-                   "passed": passed, "failure_classes": [] if passed else (["forecast_error_over_threshold"] if not covered else ["score_below_threshold"]),
-                   "reviewer_decision": "unreviewed_by_human_seed_generated_from_real_exchange_files"}
-        for kind, payload in (("cases", case), ("runs", run_rec), ("results", res_rec)):
-            records.append(_save_immutable_artifact(kind, payload, base_dir))
-        # Also store a compact Artifact record preserving citations and label commitment.
-        records.append(_save_immutable_artifact("artifacts", {"artifact_id": "art_" + run_rec["run_id"], "run_id": run_rec["run_id"],
-                                                             "citations": ledger.citation_bundle(), "label_sha256": label_hash}, base_dir))
-        seed_summary = {"case_id": cid, "series": target_series.upper(), "listing_date": listing_day.isoformat(), "as_of": task.as_of,
-                        "predicted_iv_pct": pred["prediction_iv_pct"], "known_first_settle_iv_pct": label_iv_pct,
-                        "abs_error_vol_points": abs_err, "interval_covered": covered, "score": pred["score"], "passed": passed,
-                        "harness_captured_future_injection": harness_captured_injection, "same_output_after_removal": same_after_removal,
-                        "human_reviewer_label_status": "pending_human_label"}
-        immutable_json(base_dir / "frozen_seed_summary.json", seed_summary)
-    except _SkipFrozenSeed:
-        pass
-    except Exception as exc:
-        seed_summary = _frozen_seed_summary(base_dir) or {
-            "generated": False, "reason": f"{type(exc).__name__}: {str(exc)[:300]}", "honest_gap": True
-        }
+        try:
+            seed_summary = _run_tq_seed_benchmark(service, base_dir)
+        except Exception as exc:  # noqa: BLE001
+            seed_summary = _frozen_seed_summary(base_dir) or {
+                "generated": False, "reason": f"{type(exc).__name__}: {str(exc)[:240]}", "honest_gap": True
+            }
+    extra_recs = seed_summary.get("immutable_records") or []
+    for rr in extra_recs:
+        if rr not in records:
+            records.append(rr)
 
     summary = {"as_of": iso_now(), "immutable_records_written": records, "records_count": len(records), "seed_case": seed_summary,
                "human_review_burden": "Reviewer labels are explicit; generated seed labels are marked pending human review"}
@@ -482,7 +454,7 @@ def run_stress_suite(service) -> dict[str, Any]:
         option_settle_cash += p["qty"] * intrinsic
         conversions.append({"symbol": p["symbol"], "exercised_at_settlement": exercised, "futures_lots_created": fut_delta,
                             "futures_entry_price": F_settle if exercised else None, "post_exercise_futures_pnl_to_next": fut_pnl})
-    results.append({"case": "auto exercise at settlement", "settlement_price": F_settle, "conversions": conversions,
+    results.append({"case": "auto exercise at settlement", "label": "convention demonstration", "settlement_price": F_settle, "conversions": conversions,
                     "remaining_option_positions": 0, "net_futures_position_lots": futures_pos, "executed": True,
                     "governance": "Exercise creates futures legs at settlement price; desk must track margin and hedge delta immediately"})
     # 4) Holiday gap session calendar and price gap.
@@ -491,7 +463,7 @@ def run_stress_suite(service) -> dict[str, Any]:
     results.append({"case": "holiday gap", "pre_holiday_date": "2026-02-13", "expiry": "2026-03-10",
                     "session_based_T": t1, "naive_calendar_days": naive_days, "T_meta": meta1,
                     "next_trading_day_after_holiday_eve_2026_02_13": service.calendar.next_trading_day(date(2026, 2, 13), "SC").isoformat(),
-                    "night_suppressed_2026_02_13": date(2026, 2, 13) in service.calendar.no_night_dates, "executed": True})
+                    "night_suppressed_2026_02_13": service.calendar.is_no_night_eve(date(2026, 2, 13), "INE"), "executed": True})
     # 5) Fast-market delayed-feed failure preserves last good surface atomically.
     import tempfile
     with tempfile.TemporaryDirectory() as td:

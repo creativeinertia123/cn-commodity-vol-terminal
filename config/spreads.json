@@ -1,10 +1,18 @@
 {
-  "z_windows": [7, 10, 14, 20, 28, 56],
+  "z_windows": [
+    7,
+    10,
+    14,
+    20,
+    28,
+    56
+  ],
   "reference_window": 20,
   "stretch": 2.0,
   "min_history": 60,
   "history_length": 120,
   "settle_refresh_gmt8": "23:15",
-  "max_pairs_per_product": 120,
-  "saved_file": "state/saved_spreads.json"
+  "max_pairs_per_product": null,
+  "saved_file": "state/saved_spreads.json",
+  "pair_cap_rule": "no_cap_full_tqsdk_universe"
 }

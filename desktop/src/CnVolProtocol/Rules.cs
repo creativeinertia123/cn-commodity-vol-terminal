@@ -11,8 +11,8 @@ public static class ColourRules
     {
         return convention switch
         {
-            "Bloomberg" => change >= 0 ? new Rgb(0, 205, 120) : new Rgb(230, 70, 70),
-            "Chinese" => change >= 0 ? new Rgb(230, 70, 70) : new Rgb(0, 205, 120),
+            "Bloomberg" => change >= 0 ? new Rgb(27, 122, 75) : new Rgb(179, 58, 58),
+            "Chinese" => change >= 0 ? new Rgb(179, 58, 58) : new Rgb(27, 122, 75),
             _ => throw new ArgumentException($"Unknown colour convention {convention}", nameof(convention))
         };
     }

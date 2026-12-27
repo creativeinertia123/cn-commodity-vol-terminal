@@ -1,0 +1,22 @@
+{
+  "scanned": "2026-12-27",
+  "scope": "app",
+  "findings": {
+    "fonts": "WinForms UiTokens.cs: all Font objects use Calibri (Heading 14 bold, Body 11 regular, TableHead 10.5 bold); user Standing Principle P2 mandates all Calibri",
+    "palette": "desktop/CnVolTerminal/UiTokens.cs: warm paper Canvas #F4F1EA, Surface #FBFAF7, Toolbar #EAE6DE, Rule #D4CEC2, Ink #1F252B, Accent #1F5C8B",
+    "motion": "WinForms immediate-mode painting with 16 ms paint p95 budget; no decorative transitions",
+    "spacing": "WinForms MainForm/DeskPanelView layout padding 16px, button height 32px, grid row height 28px and header 34px",
+    "framework": ".NET 8 WinForms native desktop client over WebSocket ws://127.0.0.1:8765, C# single-file exe with embedded RB icon"
+  },
+  "preserve": [
+    "Warm paper palette and single accent tokens from desktop/CnVolTerminal/UiTokens.cs",
+    "Calibri typeface across every label, button, table and heading by explicit user request",
+    "Level-1-only text/heading discipline and absence of footnotes/top notes from P2",
+    "Existing screen set (Vol, VRP/Skew, Spread, Greeks, Structures, Candidates, Data Health, Desk Guide) and WebSocket contract"
+  ],
+  "introduce": [
+    "Hallmark tokens.css/base.css/app.css stamp and pre-emit critique record for the HTML verification prototype",
+    "Explicit interactive states (hover, focus-visible instant, active, disabled) and URL-hash tab state in HTML prototype",
+    "sloplint --scope app verification and screenshot audit on real TqSdk run figures"
+  ]
+}

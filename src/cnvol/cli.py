@@ -22,6 +22,11 @@ def main(argv: list[str] | None = None) -> int:
     rb.add_argument("--reviewer", required=True)
     rb.add_argument("--approve", action="store_true")
     rb.add_argument("--notes", default="")
+    rb.add_argument("--reviewer-type", choices=["automated", "human"], default=None)
+    rh = sub.add_parser("review-human")
+    rh.add_argument("--reviewer", required=True)
+    rh.add_argument("--approve", action="store_true")
+    rh.add_argument("--notes", default="")
 
     ro = sub.add_parser("run-once")
     ro.add_argument("--products", nargs="*", default=None)
@@ -33,10 +38,9 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8765)
     sv.add_argument("--no-scheduler", action="store_true")
-    sv.add_argument("--seed-if-empty", action="store_true", default=True)
 
     tk = sub.add_parser("ticker")
-    tk.add_argument("action", choices=["add", "remove", "validate"])
+    tk.add_argument("action", choices=["add", "remove", "validate", "select"])
     tk.add_argument("value")
 
     sub.add_parser("guide-sync")
@@ -62,7 +66,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if res["ok"] else 2
     if args.cmd == "review-baseline":
         try:
-            print(json.dumps(svc.review_baseline(args.reviewer, args.approve, args.notes), ensure_ascii=False, indent=2))
+            print(json.dumps(svc.review_baseline(args.reviewer, args.approve, args.notes, reviewer_type=args.reviewer_type), ensure_ascii=False, indent=2))
+            return 0
+        except Exception as e:
+            print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False), file=sys.stderr)
+            return 2
+    if args.cmd == "review-human":
+        try:
+            rec = svc.record_human_review(args.reviewer, args.approve, args.notes)
+            print(json.dumps({"record": rec, "release_gate": svc.release_approved_aggregate()}, ensure_ascii=False, indent=2))
             return 0
         except Exception as e:
             print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False), file=sys.stderr)
@@ -75,11 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "serve":
         import asyncio
         from .server import run_server
-        if not svc.state.get("products") and args.seed_if_empty:
-            seed = ROOT / "seed/engine_state.json"
-            if seed.exists():
-                svc.state = json.loads(seed.read_text(encoding="utf-8"))
-                atomic_write_json(svc.state_file, svc.state)
+        # P3: no dumped seed data files. Live market data flows from TqSdk after WebSocket connect.
         asyncio.run(run_server(args.host, args.port, run_scheduler=not args.no_scheduler, service=svc))
         return 0
     if args.cmd == "ticker":

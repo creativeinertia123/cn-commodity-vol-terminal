@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   python-and-protocol-tests:
     runs-on: ubuntu-latest
@@ -15,32 +18,43 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11.9'
-      - name: Install pinned engine dependencies
+      - name: Install pinned TqSdk and pricelib dependencies (no AkShare)
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
-      - name: Materialise read-only reference checkouts
-        run: python scripts/fetch_reference_repos.py
-      - name: Guide release gate and Python tests
+      - name: GPL dependency licence scan
+        run: python scripts/check_licenses.py --out license_report.json
+      - name: Guide release gate and offline Python tests
         run: |
           python -m cnvol.cli guide-check
           python -m pytest tests --junitxml=pytest-junit.xml
-      - name: Ex-post cross-checks stress and Pareto benchmark
+      - name: Materialise pinned read-only reference checkouts for audit
+        run: python scripts/fetch_reference_repos.py
+      - name: Haug QuantLib ground truth and offline cross-checks
+        run: python -m cnvol.cli cross-checks
+      - name: Live TqSdk baseline expansion and ex-post when secrets configured
+        env:
+          HAS_TQ: ${{ secrets.TQ_AUTH_USER != '' && '1' || '0' }}
+          TQ_AUTH_USER: ${{ secrets.TQ_AUTH_USER }}
+          TQ_AUTH_PASSWORD: ${{ secrets.TQ_AUTH_PASSWORD }}
         run: |
-          python -m cnvol.cli ex-post --skip-network-seed
-      - name: Live exchange baseline and expansion smoke (egress dependent)
-        continue-on-error: true
-        run: |
-          python -m cnvol.cli baseline --as-of 2026-12-25T23:15:00+08:00 --mode eod
-          python -m cnvol.cli review-baseline --reviewer "CI automated release check" --approve
-          python -m cnvol.cli run-once --mode auto
+          if [ "$HAS_TQ" = "1" ]; then
+            python scripts/refresh_registry.py
+            python -m cnvol.cli baseline --mode eod
+            python -m cnvol.cli review-baseline --reviewer "CI automated release check" --reviewer-type automated --approve
+            python -m cnvol.cli run-once --mode eod
+            python -m cnvol.cli ex-post
+            python scripts/package_evidence.py --out dist/CnVolEvidence_And_Traces.zip --public-repo
+          else
+            echo "TQ_AUTH secrets not configured; live TqSdk run skipped honestly (offline tests already ran)."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-test-and-scorecard-artifacts
           path: |
             pytest-junit.xml
-            artifacts/baseline
-            artifacts/expost
+            license_report.json
+            dist/CnVolEvidence_And_Traces.zip
 
   windows-native-build-and-smoke:
     runs-on: windows-latest
@@ -57,48 +71,69 @@ jobs:
       - name: C# protocol tests on Windows
         run: dotnet run --project desktop/tools/ProtocolSelfTest -c Release
 
+      - name: Render RB icon with native Windows Calibri font
+        run: |
+          python -m pip install --quiet pillow
+          python scripts/make_rb_icon.py --out desktop/CnVolTerminal/rb_icon.ico --preview build/rb_icon_preview.png
+          python -c "import json; print('native Calibri icon rendered')"
+
       - name: Publish self-contained native terminal exe
         run: dotnet publish desktop/CnVolTerminal/CnVolTerminal.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/terminal
 
-      - name: Build Windows Python runtime and engine app payload
+      - name: Cross-install Windows TqSdk runtime wheels
         shell: powershell
         run: |
           Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/python/3.11.9/python.3.11.9.nupkg" -OutFile python311.nupkg
           Expand-Archive python311.nupkg -DestinationPath python_pkg -Force
           Copy-Item -Recurse python_pkg/tools build_runtime -Force
-          python -m pip install --no-cache-dir --target build_runtime/Lib/site-packages --only-binary=:all: --platform win_amd64 --python-version 3.11 --implementation cp --abi cp311 numpy==1.26.4 scipy==1.13.0 pandas==2.2.2 numba==0.59.1 rocket-fft==0.2.5 importlib-metadata==7.1.0 pricelib==1.1.1 pyarrow==17.0.0 websockets==16.0.0 requests tzdata akshare==1.20.97
-          # Assemble into a clean bundle directory with cross-installed Windows wheels.
-          python scripts/assemble_windows_bundle.py --runtime-dir build_runtime --terminal-dir publish/terminal --work-dir build/bundle_work --zip-out build/combined.zip
-          python scripts/package_split_bundle.py --bundle-dir build/bundle_work/CommodityVolTerminal_Windows --out-dir dist
+          python -m pip install --no-cache-dir --upgrade pip
+          python -m pip install --no-cache-dir --target build_runtime/Lib/site-packages --only-binary=:all: --platform win_amd64 --python-version 3.11 --implementation cp --abi cp311 numpy==1.26.4 scipy==1.13.0 pandas==2.2.2 numba==0.59.1 rocket-fft==0.2.5 importlib-metadata==7.1.0 pricelib==1.1.1 pyarrow==17.0.0 websockets==16.0.0 requests tzdata tqsdk==3.10.6
 
-      - name: Native Windows WebSocket and GUI cold-start smoke test
+      - name: Assemble bundle directory before smoke
+        run: |
+          python scripts/assemble_windows_bundle.py --runtime-dir build_runtime --terminal-dir publish/terminal --work-dir build/bundle_work --skip-zip
+
+      - name: Native Windows TqSdk WebSocket GUI cold-start and paint smoke
         shell: powershell
         run: |
           $b = "build/bundle_work/CommodityVolTerminal_Windows"
+          $env:PYTHONPATH = "$b/app/src"
           $proc = Start-Process -FilePath "$b/runtime/python.exe" -ArgumentList "-m","cnvol.cli","serve","--host","127.0.0.1","--port","8765","--no-scheduler" -WorkingDirectory "$b/app" -PassThru
           try {
-            Start-Sleep -Seconds 5
+            Start-Sleep -Seconds 6
             $env:CNVOL_SMOKE_EXIT = "1"
+            $env:CNVOL_SMOKE_SECONDS = "6"
             $t = Start-Process -FilePath "$b/CommodityVolTerminal.exe" -WorkingDirectory $b -PassThru
-            if (-not $t.WaitForExit(20000)) { Stop-Process -Id $t.Id -Force; throw "Terminal smoke test timed out" }
+            if (-not $t.WaitForExit(25000)) { Stop-Process -Id $t.Id -Force; throw "Terminal smoke test timed out" }
             if ($t.ExitCode -ne 0) { throw "Terminal exited with code $($t.ExitCode)" }
-            $tel = Get-Content "$env:LOCALAPPDATA/CnVolTerminal/telemetry.json" | ConvertFrom-Json
-            Write-Host "Measured Windows cold_start_ms = $($tel.cold_start_ms)"
+            $telPath = "$env:LOCALAPPDATA/CnVolTerminal/telemetry.json"
+            if (-not (Test-Path $telPath)) { throw "Missing desktop telemetry.json" }
+            $tel = Get-Content $telPath | ConvertFrom-Json
+            Write-Host "Native Windows cold_start_ms = $($tel.cold_start_ms), paint p95 ms = $($tel.panel_paint_p95_ms), font = $($tel.font_family)"
             if ([double]$tel.cold_start_ms -gt 2000) { throw "Cold start budget exceeded" }
-            Start-Sleep -Seconds 2
-            if (Test-Path "$b/app/state/desktop_telemetry.jsonl") { Write-Host "WebSocket desktop telemetry received by engine" }
+            if ([double]$tel.panel_paint_p95_ms -gt 16) { throw "Panel paint p95 budget exceeded" }
+            $wsTel = "$b/app/state/desktop_telemetry.jsonl"
+            $wsReceived = Test-Path $wsTel
+            python scripts/update_build_manifest_from_smoke.py --manifest "$b/BUILD_MANIFEST.json" --telemetry $telPath
+            if ($wsReceived) { Write-Host "WebSocket desktop telemetry received by local engine" }
           } finally {
             if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
           }
 
+      - name: Package split zips with native-verified manifest
+        run: python scripts/package_split_bundle.py --bundle-dir build/bundle_work/CommodityVolTerminal_Windows --out-dir dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: CommodityVolTerminal-Windows-x64-bundle
-          path: dist/*.zip
-      - name: Attach split bundle to tagged GitHub release
+          path: |
+            dist/*.zip
+            build/bundle_work/CommodityVolTerminal_Windows/BUILD_MANIFEST.json
+      - name: Attach split bundles to tagged GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/CommodityVolTerminal_Windows_x64_Terminal.zip
             dist/CommodityVolEngine_Windows_x64_Runtime.zip
+            build/bundle_work/CommodityVolTerminal_Windows/BUILD_MANIFEST.json

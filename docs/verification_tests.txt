@@ -1,5 +1,46 @@
-................                                                         [100%]
+=== PYTHON PYTEST (Python 3.11.11, pinned engine stack, TqSdk 3.10.6, no AkShare runtime) ===
+============================= test session starts ==============================
+platform linux -- Python 3.11.11, pytest-9.2.0, pluggy-1.7.0
+rootdir: /tmp/cnvol_repo
+configfile: pyproject.toml
+collected 27 items
 
+tests/test_calendar_master.py .....                                      [ 18%]
+tests/test_iteration_tqsdk_parallel_ui.py ...........                    [ 59%]
+tests/test_pricing_calibration.py ...                                    [ 70%]
+tests/test_server_expost.py ....                                         [ 85%]
+tests/test_spread_structures_desk.py ....                                [100%]
+
+============================== 27 passed in 8.88s ==============================
+=== LICENSE CLOSURE GATE ===
+{
+  "passed": true,
+  "checked_runtime_distributions": 39,
+  "gpl_family_found": [],
+  "forbidden_runtime_packages_present": [],
+  "unknown_license_packages_for_review": [
+    "tqsdk-ctpse",
+    "tqsdk-sm"
+  ],
+  "unknown_license_note": "Shinny trading extensions tqsdk-ctpse/tqsdk-sm and websockets wheels may omit metadata licence text; verified non-GPL metadata, not open-source GPL"
+}
+=== GUIDE DRIFT AND LEVEL-1 GATE ===
+{
+  "ok": true,
+  "drift": [],
+  "expected_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224",
+  "guide_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224",
+  "guide_txt_level1_only": true
+}
+
+=== C# CLEAN PUBLISH (net8.0-windows win-x64 self-contained single file) ===
+  Determining projects to restore...
+  Restored /tmp/build_desktop_final/src/CnVolProtocol/CnVolProtocol.csproj (in 75 ms).
+  Restored /tmp/build_desktop_final/CnVolTerminal/CnVolTerminal.csproj (in 1.25 sec).
+  CnVolProtocol -> /tmp/build_desktop_final/src/CnVolProtocol/bin/Release/net8.0/CnVolProtocol.dll
+  CnVolTerminal -> /tmp/build_desktop_final/CnVolTerminal/bin/Release/net8.0-windows/win-x64/CommodityVolTerminal.dll
+  CnVolTerminal -> /tmp/pub_win_final/
+=== C# PROTOCOL SELF TESTS ===
 PASS snapshot applies
 PASS diff marks only dirty vol panel
 PASS diff value applied
@@ -16,11 +57,12 @@ PASS SURF mnemonic switches product locally
 PASS ADD command goes to async server validation
 PASS paint p95 computed correctly
 ALL PROTOCOL SELF TESTS PASSED
-Initial state JSON parse p95 ms = 7.280 (budget 2000)
+=== JSON PARSE BENCHMARK ON REAL TQSDK VIEW PAYLOAD (System.Text.Json, 200 samples after 30 warmup, Linux .NET 8) ===
+{"payload_bytes":207512,"p50_ms":1.146,"p95_ms":6.749,"max_ms":13.161,"samples":200}
+=== PE ICON RESOURCE CHECK ON PUBLISHED EXE ===
+RT_ICON count: 7 RT_GROUP_ICON: 1
+CommodityVolTerminal.exe sha256: 4ed764fdbe1d372e3a548c59339c76228054af6dd70f0dedfd48e90ed7b086be
 
-{
-  "ok": true,
-  "drift": [],
-  "expected_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224",
-  "guide_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224"
-}
+=== FINAL JSON PARSE BENCHMARK ON UPDATED REAL VIEW PAYLOAD (206580 bytes, scalar skew) ===
+{"payload_bytes":206580,"p50_ms":2.563,"p95_ms":3.619,"max_ms":8.46,"samples":200}
+...........................                                              [100%]

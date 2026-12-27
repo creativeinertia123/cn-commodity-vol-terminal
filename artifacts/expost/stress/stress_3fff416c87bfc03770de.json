@@ -1,0 +1,57 @@
+{
+  "as_of": "2026-12-27T05:08:01.204119+00:00",
+  "cases": [
+    {
+      "case": "auto exercise at settlement",
+      "label": "convention demonstration",
+      "settlement_price": 570.0,
+      "conversions": [
+        {
+          "symbol": "C560",
+          "exercised_at_settlement": true,
+          "futures_lots_created": 3,
+          "futures_entry_price": 570.0,
+          "post_exercise_futures_pnl_to_next": 45.0
+        },
+        {
+          "symbol": "P560",
+          "exercised_at_settlement": false,
+          "futures_lots_created": 0.0,
+          "futures_entry_price": null,
+          "post_exercise_futures_pnl_to_next": 0.0
+        },
+        {
+          "symbol": "C580",
+          "exercised_at_settlement": false,
+          "futures_lots_created": 0.0,
+          "futures_entry_price": null,
+          "post_exercise_futures_pnl_to_next": 0.0
+        }
+      ],
+      "remaining_option_positions": 0,
+      "net_futures_position_lots": 3.0,
+      "executed": true,
+      "governance": "Exercise creates futures legs at settlement price; desk must track margin and hedge delta immediately"
+    },
+    {
+      "case": "holiday gap",
+      "pre_holiday_date": "2026-02-13",
+      "expiry": "2026-03-10",
+      "session_based_T": 0.04526748971193416,
+      "naive_calendar_days": 25,
+      "T_meta": {
+        "status": "OK",
+        "sessions_remaining": 11.0
+      },
+      "next_trading_day_after_holiday_eve_2026_02_13": "2026-02-24",
+      "night_suppressed_2026_02_13": true,
+      "executed": true
+    },
+    {
+      "case": "fast market delayed feed staleness",
+      "passed": false,
+      "reason": "No baseline surface available"
+    }
+  ],
+  "passed_all_scheduled_checks_executed": false
+}

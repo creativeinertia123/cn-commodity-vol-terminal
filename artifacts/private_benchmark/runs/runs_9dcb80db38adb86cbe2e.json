@@ -1,0 +1,64 @@
+{
+  "run_id": "780da16ac4e34635",
+  "case_id": "real_780da16ac4e34635",
+  "trace_artifact": {
+    "cleaned_parquet": "/tmp/cnvol_repo/artifacts/cleaned/AL_2026-12-25_cda461a4660cf811.parquet",
+    "cleaned_sha256": "cda461a4660cf811417be9748d3ec610fb2e0099d450f243e878cf09681ad531",
+    "raw_parquet": "/tmp/cnvol_repo/artifacts/raw/AL_2026-12-25_9be8f77ab5f18598.parquet",
+    "raw_sha256": "9be8f77ab5f18598e16b07d37fa9d84c5f5fd6687ee77911ddadc13981dc05cd"
+  },
+  "tool_calls": [
+    {
+      "duration_ms": 6067.7,
+      "ok": true,
+      "option_rows": 794,
+      "product": "AL",
+      "settlement_flag_count": 760,
+      "tool": "tqsdk.chain_worker_pool",
+      "worker_ms": 5012.7,
+      "worker_timings_ms": {
+        "futures_query_ms": 53.50415000020803,
+        "futures_quote_ms": 177.58080499970674,
+        "option_discovery_ms": 684.7044660003121,
+        "option_meta_ms": 41.601678999995784,
+        "option_quote_ms": 3002.086913000312,
+        "settlement_query_ms": 965.2146710000125,
+        "tq_greeks_ref_ms": 76.66069100014283
+      }
+    },
+    {
+      "elapsed_ms": 4393.9,
+      "errors": [],
+      "max_worker_elapsed_ms": 1329.9,
+      "ok": true,
+      "partitions": 3,
+      "tool": "tqsdk.kline_partition_pool",
+      "workers_used": 3
+    },
+    {
+      "bars": 120,
+      "duration_ms": 400.1,
+      "ok": true,
+      "symbol": "AL0",
+      "tool": "tqsdk.get_kline_serial"
+    },
+    {
+      "bars": 120,
+      "duration_ms": 0.0,
+      "ok": true,
+      "symbol": "AL0",
+      "tool": "tqsdk.get_kline_serial"
+    }
+  ],
+  "latency_s": 27.702152962000127,
+  "cost_currency": 0.0,
+  "tokens": 0,
+  "versions": {
+    "engine": "1.0.0",
+    "harness": "1.0.0",
+    "model": "1.0.0",
+    "prompt": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "failure_class": null
+}

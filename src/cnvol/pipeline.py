@@ -3,8 +3,10 @@ from __future__ import annotations
 import copy
 import json
 import math
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -17,6 +19,8 @@ from .calibration import CalibrationEngine
 from .desk import DeskEngine
 from .greeks import GreeksEngine
 from .master import ContractMaster, TickerValidator
+from .parallel_pool import DriverWorkerPool
+from .tqdata import TQ_DOC_CITATION, tq_pid
 from .research import EvidenceLedger, validate_task
 from .smile import BlendedSurface
 from .snapshot import SnapshotEngine
@@ -66,11 +70,21 @@ class VolTerminalService:
         self.structures_cfg = load_json(self.root / "config/structures.json")
         self.positions_cfg = load_json(self.root / "config/positions.json")
         self.research_cfg = load_json(self.root / "config/research_contract.json")
-        self.calendar = MarketCalendar()
+        self.calendar = MarketCalendar(root=self.root)
         self.master = ContractMaster(self.products, self.calendar)
         self.validator = TickerValidator(self.master)
-        self.router = SourceRouter(self.products, self.state_dir, int(self.budgets.get("retries", 2)))
-        self.snapshots = SnapshotEngine(self.products, self.master, router=self.router, artifacts_dir=self.artifacts_dir, calendar=self.calendar)
+        self.pool = DriverWorkerPool(max_workers=int(self.budgets.get("worker_processes", 6)), name="engine-driver")
+        self.router = SourceRouter(self.products, self.state_dir, int(self.budgets.get("retries", 2)), pool=self.pool, calendar=self.calendar)
+        self._commit_lock = threading.RLock()
+        self._desk_seed_cache: dict[str, tuple[str, list, dict]] = {}
+        self._last_cal_refresh_mono = 0.0
+        self.registry_cfg = load_json(self.root / "config/product_registry.json", {})
+        self.registry_options = [
+            {"symbol": e["symbol"], "exchange": e["exchange"], "verification_state": e["verification_state"],
+             "asset_class": e.get("asset_class", "commodity"), "text": f"{e['symbol']} ({e['exchange']})"}
+            for e in self.registry_cfg.get("entries", [])
+        ]
+        self.snapshots = SnapshotEngine(self.products, self.master, router=self.router, artifacts_dir=self.artifacts_dir, calendar=self.calendar, budgets=self.budgets)
         self.calibration = CalibrationEngine(self.products, self.budgets, self.research_cfg)
         self.spreads = SpreadDeskEngine(self.products, self.spreads_cfg, artifacts_dir=self.artifacts_dir)
         self.greeks = GreeksEngine(self.greeks_cfg)
@@ -80,7 +94,50 @@ class VolTerminalService:
 
     def _empty_state(self) -> dict[str, Any]:
         return {"schema_version": SCHEMA_VERSION, "engine_version": ENGINE_VERSION, "seq": 0,
-                "updated_at": iso_now(), "products": {}, "candidates": [], "alerts": [], "saved_spreads": {}}
+                "updated_at": iso_now(), "products": {}, "candidates": [], "alerts": [], "saved_spreads": {},
+                "registry_options": self.registry_options}
+
+    def close(self) -> None:
+        try:
+            if getattr(self, "_overlap_exec", None) is not None:
+                self._overlap_exec.shutdown(wait=True, cancel_futures=True)
+                self._overlap_exec = None
+        except Exception:
+            pass
+        try:
+            self.pool.close()
+        except Exception:
+            pass
+
+    def _ensure_tq_calendar(self, as_of: datetime) -> None:
+        if time.monotonic() - self._last_cal_refresh_mono < 1800.0:
+            return
+        res = self.router.refresh_calendar_from_tq()
+        if res.get("ok"):
+            self._last_cal_refresh_mono = time.monotonic()
+        else:
+            self._calendar_warning = res.get("error")
+
+    def _get_desk_tq_seed(self, product: str, snap: dict[str, Any], surface: dict[str, Any], as_of_iso: str) -> tuple[list, dict]:
+        trade_td = str(snap.get("source_meta", {}).get("trade_date") or as_of_iso[:10])
+        cached = self._desk_seed_cache.get(product)
+        if cached and cached[0] == trade_td:
+            return cached[1], cached[2]
+        exch = self.products[product]["exch"]
+        pid_c = product.upper() if exch == "CZCE" else product.lower()
+        main_tq = f"KQ.m@{exch}.{pid_c}"
+        payload = {
+            "product": product, "exch": exch, "as_of_iso": as_of_iso, "max_date": trade_td,
+            "annual": float(self.products[product]["session_window"].get("annual_sessions", 243)),
+            "main_tq_symbol": main_tq, "trading_rows": [{"date": k, "trading": v} for k, v in (self.calendar.trading_flags or {}).items()],
+            "data_length": 200, "tree_steps": 201, "num_partitions": 3,
+        }
+        res = self.router.desk_history_seed(payload)
+        recs = res.get("records") or []
+        meta_seed = {k: res.get(k) for k in ("source", "earliest_tq_date", "latest_tq_date", "worker_pids", "partitions_ok", "partition_errors", "elapsed_ms", "error") if res.get(k) is not None}
+        meta_seed["tqsdk_bar_rule"] = "Every seed record uses TqSdk option daily close IV and TqSdk series future close with bar timestamp strictly earlier than as_of"
+        self._desk_seed_cache[product] = (trade_td, recs, meta_seed)
+        return recs, meta_seed
 
     def effective_watchlist(self) -> list[str]:
         return self.validator.effective_watchlist()
@@ -97,12 +154,14 @@ class VolTerminalService:
         if product not in self.products:
             raise KeyError(f"Product {product} is not loaded in verified PRODUCTS master")
         as_of = as_of or datetime.now(TZ_SHANGHAI)
+        self._ensure_tq_calendar(as_of)
         as_of_iso = to_iso(as_of)
         task = self._research_task(product, as_of)
         requested_as_of_iso = to_iso(as_of)
         run_id = uuid.uuid4().hex[:16]
         t_start = time.perf_counter()
-        prior_product = copy.deepcopy(self.state["products"].get(product))
+        with self._commit_lock:
+            prior_product = copy.deepcopy(self.state["products"].get(product))
         prior_surface = prior_product.get("surface_state") if prior_product else None
         prior_greeks = prior_product.get("greeks_state") if prior_product else None
         prior_structs = prior_product.get("structures_state") if prior_product else None
@@ -119,7 +178,7 @@ class VolTerminalService:
             t0 = time.perf_counter()
             snap = self.snapshots.run(product, as_of, mode=mode)
             # Contemporaneous live runs bind evaluation cutoff to the last source response receipt within 60s.
-            if mode in ("live", "auto") and snap.get("source_meta", {}).get("mode") in ("intraday_live", "degraded_sina_indicative"):
+            if mode in ("live", "auto") and snap.get("source_meta", {}).get("mode") in ("intraday_live", "degraded_sina_indicative", "tqsdk_live", "last_as_settlement_fallback"):
                 ev_ts = parse_ts(snap["source_meta"].get("published_at") or as_of_iso)
                 if ev_ts > as_of and (ev_ts - as_of).total_seconds() <= 60.0:
                     as_of = ev_ts
@@ -132,18 +191,30 @@ class VolTerminalService:
             t0 = time.perf_counter()
             surface = self.calibration.run(product, snap, as_of_iso, prior_state=prior_surface, budgets=self.budgets)
             timings["calibration_ms"] = (time.perf_counter() - t0) * 1000.0
+            # Overlap TqSdk historical own-history seed pull with spread/greeks stages on driver threads.
+            from concurrent.futures import ThreadPoolExecutor as _TPE
+            if getattr(self, "_overlap_exec", None) is None:
+                self._overlap_exec = _TPE(max_workers=4, thread_name_prefix="seed-overlap")
+            t_seed_sub = time.perf_counter()
+            seed_future = self._overlap_exec.submit(self._get_desk_tq_seed, product, snap, surface, as_of_iso)
             t0 = time.perf_counter()
             spread = self.spreads.run(product, as_of, snap, self.router, limit_locked=False)
             timings["spread_ms"] = (time.perf_counter() - t0) * 1000.0
             t0 = time.perf_counter()
-            structures = self.structures.run(product, surface, spread, as_of_iso, prior_structures=prior_structs)
+            structures = self.structures.run(product, surface, spread, as_of_iso, prior_structures=prior_structs, pool=self.pool)
             timings["structures_ms"] = (time.perf_counter() - t0) * 1000.0
             t0 = time.perf_counter()
             positions = [p for p in self.positions_cfg.get("positions", []) if str(p.get("product", product)).upper() == product]
-            greeks = self.greeks.run(product, surface, positions, structures, prior_greeks, r=float(surface.get("r", 0.02)), as_of_iso=as_of_iso)
+            greeks = self.greeks.run(product, surface, positions, structures, prior_greeks, r=float(surface.get("r", 0.02)), as_of_iso=as_of_iso, pool=self.pool)
             timings["greeks_ms"] = (time.perf_counter() - t0) * 1000.0
             t0 = time.perf_counter()
-            desk = self.desk.run(product, surface, spread, as_of_iso)
+            try:
+                seed_recs, seed_meta = seed_future.result(timeout=75.0)
+            except Exception as exc_seed:
+                seed_recs, seed_meta = [], {"error": f"{type(exc_seed).__name__}: {str(exc_seed)[:160]}"}
+            desk = self.desk.run(product, surface, spread, as_of_iso, tq_history_seed=seed_recs, tq_seed_meta=seed_meta)
+            timings["desk_seed_ms"] = (time.perf_counter() - t_seed_sub) * 1000.0
+            timings["desk_seed_overlap_wait_ms"] = (time.perf_counter() - t0) * 1000.0
             timings["desk_ms"] = (time.perf_counter() - t0) * 1000.0
 
             # Point-in-time evidence ledger: published_at or contemporaneous capture timestamp must be <= as_of.
@@ -160,8 +231,9 @@ class VolTerminalService:
                 pub_date = cfg_p["verified_on"]
             ledger.add("RULE_MASTER", "point_in_time_contract_master", f"{pub_date}T00:00:00+08:00",
                        cfg_p["ltd_citation"], sha256_json(cfg_p["ltd_rule"]), "lifecycle_rule")
-            ledger.add("CALENDAR_HOLIDAYS", "point_in_time_contract_master", "2025-12-18T00:00:00+08:00",
-                       "DolphinDBModules MarketHoliday and exchange holiday notices", sha256_json(sorted(d.isoformat() for d in self.calendar.holidays[cfg_p["exch"]] if d.year in (as_of.year, as_of.year + 1))), "calendar")
+            past_cal = {k: v for k, v in (self.calendar.trading_flags or {}).items() if k <= as_of.date().isoformat()}
+            ledger.add("CALENDAR_TQSDK", "point_in_time_contract_master", f"{max(past_cal.keys()) if past_cal else as_of.date().isoformat()}T00:00:00+08:00",
+                       TQ_DOC_CITATION + " (get_trading_calendar)", sha256_json(sorted(past_cal.items())), "tqsdk_trading_calendar")
             citations = [c["evidence_id"] for c in ledger.citation_bundle()]
             claims_ok, missing_cit = ledger.check_claims(citations)
             pit_valid = ev_ok and claims_ok and not ledger.leakage_events
@@ -172,9 +244,13 @@ class VolTerminalService:
             val = surface.get("exchange_validation", {})
             reasons = list(snap.get("source_attempts", []))
             health_level = snap["health"]
-            if desk and val.get("status") == "over_tolerance":
+            if val.get("status") == "over_tolerance":
                 health_level = "red" if health_level == "red" else "amber"
                 reasons.append({"reason_code": "EXCHANGE_VALIDATION_OVER_TOLERANCE", "validation": val})
+            elif val.get("status") == "own_iv_reprice_only_delta_ref_unavailable":
+                if health_level == "green":
+                    health_level = "amber"
+                reasons.append({"reason_code": "TQSDK_DELTA_REFERENCE_UNAVAILABLE", "validation": val})
             if not pit_valid:
                 health_level = "red"
                 reasons.append({"reason_code": "PIT_EVIDENCE_GATE_FAILED", "leakage_events": ledger.leakage_events})
@@ -195,7 +271,7 @@ class VolTerminalService:
                                validation_status=val.get("status"), extra_uncertainties=([snap["health_note"]] if snap.get("health_note") else []))
             risk_notes = []
             if s_meta.get("price_basis") != "settle":
-                risk_notes.append("Indicative chain prices are not exchange settlement")
+                risk_notes.append("Rows without settlement flag use last price as settlement (settlement_flag=False)")
             if val.get("status") != "pass":
                 risk_notes.append(f"Exchange IV/Delta reconciliation status is {val.get('status')}")
             risk_notes.extend(["Higher-order greeks are experimental until cross-check sign-off", "Candidates are research prompts requiring human review"])
@@ -245,7 +321,7 @@ class VolTerminalService:
 
     def _product_score(self, surface: dict[str, Any], pit_valid: bool, over_cycle: bool) -> float:
         val = surface.get("exchange_validation", {})
-        q = 1.0 if val.get("status") == "pass" else (0.55 if val.get("status") == "source_unavailable" else 0.3)
+        q = 1.0 if val.get("status") in ("pass", "own_iv_validated") else (0.65 if val.get("status") == "source_unavailable" else (0.8 if val.get("status") == "own_iv_reprice_only_delta_ref_unavailable" else 0.3))
         s = 1.0 if not over_cycle and not surface.get("fit_budget_exceeded") else 0.0
         return float(round(0.6 * q + 0.2 * (1.0 if pit_valid else 0.0) + 0.2 * s, 4))
 
@@ -254,7 +330,7 @@ class VolTerminalService:
         weights = self.research_cfg["rubric"]["weights"]
         val = surface.get("exchange_validation", {})
         dims = {
-            "quality": 1.0 if val.get("status") == "pass" else (0.65 if val.get("status") == "source_unavailable" else 0.25),
+            "quality": 1.0 if val.get("status") in ("pass", "own_iv_validated") else (0.65 if val.get("status") == "source_unavailable" else (0.8 if val.get("status") == "own_iv_reprice_only_delta_ref_unavailable" else 0.25)),
             "pit_validity": 1.0 if trace.get("pit_valid") else 0.0,
             "evidence_quality": 1.0 if trace.get("artifacts") and val else 0.4,
             "calibration_uncertainty": 1.0 if (surface.get("uncertainty", {}).get("max_slice_rmse_vol") or 0) < 0.05 else 0.6,
@@ -272,6 +348,7 @@ class VolTerminalService:
                 "passed": score >= self.research_cfg["rubric"]["pass_score"] and hard_pass}
 
     def _commit_product(self, pstate: dict[str, Any], trace: dict[str, Any]) -> None:
+      with self._commit_lock:
         new_state = copy.deepcopy(self.state)
         new_state["products"][pstate["product"]] = clean_json(pstate)
         # Desk peer z uses matched evaluation dates across loaded products.
@@ -283,6 +360,7 @@ class VolTerminalService:
                 new_state["products"][k]["candidates"] = d.get("candidates", [])
         new_state["candidates"] = [c for v in new_state["products"].values() for c in v.get("desk_state", {}).get("candidates", [])]
         new_state["alerts"] = build_alerts(new_state["products"])
+        new_state["registry_options"] = self.registry_options
         new_state["seq"] = int(new_state.get("seq", 0)) + 1
         new_state["updated_at"] = iso_now()
         new_state["versions"] = {"model": MODEL_VERSION, "harness": HARNESS_VERSION, "prompt": PROMPT_VERSION,
@@ -297,6 +375,7 @@ class VolTerminalService:
         append_jsonl(self.artifacts_dir / "run_logs" / "runs.jsonl", trace)
 
     def _commit_failure(self, product: str, prior_product: dict[str, Any], trace: dict[str, Any], detail: str) -> None:
+      with self._commit_lock:
         new_state = copy.deepcopy(self.state)
         old = copy.deepcopy(prior_product)
         h = old.get("health", {})
@@ -324,20 +403,51 @@ class VolTerminalService:
             atomic_write_json(bdir / "baseline_review_decision.json", {"review_status": "pending_review", "recorded_at": iso_now(), "baseline_run_id": result["run_id"]})
         return {**result, "baseline_summary": summary}
 
-    def review_baseline(self, reviewer: str, approve: bool, notes: str = "") -> dict[str, Any]:
+    def review_baseline(self, reviewer: str, approve: bool, notes: str = "", reviewer_type: str | None = None) -> dict[str, Any]:
         bdir = self.artifacts_dir / "baseline"
         latest = load_json(bdir / "latest_baseline.json")
         if not latest or not latest.get("ok"):
             raise RuntimeError("Cannot review baseline: no successful SC baseline recorded")
         sc = latest.get("scorecard") or {}
-        decision = {"review_status": "approved" if approve else "rejected", "reviewer": reviewer, "reviewed_at": iso_now(),
-                    "baseline_run_id": latest["run_id"], "scorecard_passed_at_review": bool(sc.get("passed")), "notes": notes[:1000]}
+        rtype = reviewer_type or ("automated" if ("automated" in reviewer.lower() or reviewer.lower().startswith("ci ")) else "human")
+        decision = {"review_status": "approved" if approve else "rejected", "reviewer": reviewer, "reviewer_type": rtype,
+                    "reviewed_at": iso_now(), "baseline_run_id": latest["run_id"],
+                    "scorecard_passed_at_review": bool(sc.get("passed")), "notes": notes[:1000],
+                    "human_signoff": False}
         # Baseline release cannot be approved with failed PIT or speed budget gates.
         if approve and not sc.get("passed"):
             raise RuntimeError(f"Baseline release checklist failed: {sc}")
         atomic_write_json(bdir / "baseline_review_decision.json", decision)
+        if rtype == "human":
+            atomic_write_json(bdir / "human_review.json", {**decision, "human_signoff": True})
         append_jsonl(bdir / "review_audit.jsonl", decision)
         return decision
+
+    def record_human_review(self, reviewer: str, approve: bool, notes: str = "") -> dict[str, Any]:
+        bdir = self.artifacts_dir / "baseline"
+        latest = load_json(bdir / "latest_baseline.json", {})
+        rec = {"review_status": "approved" if approve else "rejected", "reviewer": reviewer, "reviewer_type": "human",
+               "human_signoff": True, "reviewed_at": iso_now(), "baseline_run_id": latest.get("run_id"),
+               "notes": notes[:1000]}
+        if approve and (not latest or not (latest.get("scorecard") or {}).get("passed")):
+            raise RuntimeError("Human release approval blocked: baseline automated scorecard has not passed")
+        atomic_write_json(bdir / "human_review.json", rec)
+        append_jsonl(bdir / "review_audit.jsonl", rec)
+        return rec
+
+    def release_approved_aggregate(self) -> dict[str, Any]:
+        bdir = self.artifacts_dir / "baseline"
+        latest = load_json(bdir / "latest_baseline.json", {})
+        human = load_json(bdir / "human_review.json", {})
+        from .guide import verify_guide
+        guide_ok = bool(verify_guide().get("ok"))
+        human_ok = human.get("review_status") == "approved" and human.get("reviewer_type") == "human" and bool(human.get("human_signoff"))
+        score_ok = bool((latest.get("scorecard") or {}).get("passed"))
+        approved = bool(human_ok and score_ok and guide_ok)
+        return {"release_approved_aggregate": approved,
+                "block_reason": None if approved else "HUMAN_REVIEW_REQUIRED_OR_GATE_NOT_PASSED",
+                "automated_baseline_passed": score_ok, "human_review_present_and_approved": human_ok,
+                "guide_drift_gate_passed": guide_ok, "pending_human_label_flags_visible": True}
 
     def assert_expansion_allowed(self) -> dict[str, Any]:
         dec = load_json(self.artifacts_dir / "baseline/baseline_review_decision.json", {})
@@ -349,9 +459,26 @@ class VolTerminalService:
                       enforce_baseline_gate: bool = True) -> dict[str, Any]:
         if enforce_baseline_gate:
             self.assert_expansion_allowed()
-        plist = products or self.effective_watchlist()
+        plist = [p.upper() for p in (products or self.effective_watchlist())]
         t0 = time.perf_counter()
-        results = [self.run_product(p, as_of=as_of, mode=mode) for p in plist]
+        # Orchestration threads on the driver submit heavy CPU/IO partitions to one shared process-worker pool.
+        if len(plist) > 1:
+            workers = max(1, min(int(self.budgets.get("orchestration_threads", 4)), len(plist)))
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="product-orch") as tpool:
+                results = list(tpool.map(lambda p: self.run_product(p, as_of=as_of, mode=mode), plist))
+        else:
+            results = [self.run_product(plist[0], as_of=as_of, mode=mode)]
+        with self._commit_lock:
+            desks = {k: v["desk_state"] for k, v in self.state["products"].items() if v.get("desk_state")}
+            self.desk.apply_peer_z(desks)
+            for k, d in desks.items():
+                if k in self.state["products"]:
+                    self.state["products"][k]["desk_state"] = d
+                    self.state["products"][k]["candidates"] = d.get("candidates", [])
+            self.state["candidates"] = [c for v in self.state["products"].values() for c in v.get("desk_state", {}).get("candidates", [])]
+            self.state["seq"] = int(self.state.get("seq", 0)) + 1
+            self.state["updated_at"] = iso_now()
+            atomic_write_json(self.state_file, self.state)
         full_s = time.perf_counter() - t0
         full_cycle = {"products": plist, "cycle_s": full_s, "budget_s": self.budgets["full_cycle_budget_s"],
                       "passed_budget": full_s <= float(self.budgets["full_cycle_budget_s"]),
@@ -360,18 +487,24 @@ class VolTerminalService:
         atomic_write_json(self.state_dir / "last_full_cycle.json", full_cycle)
         return {"full_cycle": full_cycle, "results": results}
 
-    def ticker_request(self, ticker: str, action: str = "add", as_of: datetime | None = None) -> dict[str, Any]:
+    def ticker_request(self, ticker: str, action: str = "add", as_of: datetime | None = None, source: str = "user_command") -> dict[str, Any]:
         as_of = as_of or datetime.now(TZ_SHANGHAI)
-        res = self.validator.submit(action, ticker, as_of)
-        if action == "remove" and res.get("changed"):
-            return {**res, "note": "Removed from user watchlist"}
+        if action == "select":
+            # Dropdown selection always persists watchlist_user.confirmed with source and date.
+            action = "select"
+        res = self.validator.submit(action, ticker, as_of, source=source)
+        if action == "remove":
+            return {**res, "note": "Updated watchlist_user.confirmed"} if res.get("changed") else res
         if not res.get("approved"):
             return res
         prod = res["product"]
-        if prod not in self.products:
-            # User-entered product outside the 9 verified PRODUCTS rules cannot calibrate silently.
-            return {**res, "approved": False, "reason_code": "PRODUCT_LIFECYCLE_NOT_CONFIGURED",
-                    "detail": f"{prod} is domestic and master-resolved for identity, but lacks configured session and lifecycle parameters for calibration"}
+        if prod not in self.products or not res.get("calibration_approved"):
+            # Watchlist selection is saved; calibration still fails closed with explicit lifecycle reason.
+            rc = res.get("reason_code") if res.get("reason_code") != "OK" else "PRODUCT_LIFECYCLE_NOT_CONFIGURED"
+            return {**res, "selected": True, "calibration_ok": False,
+                    "reason_code": rc if rc != "OK" else "PRODUCT_LIFECYCLE_NOT_CONFIGURED",
+                    "status": "selected_calibration_blocked",
+                    "message": f"Selection saved in watchlist_user.confirmed; calibration fails closed ({rc})"}
         aw = self.calendar.active_window(as_of, self.products[prod])
         if not aw["open"] and action == "add" and res.get("changed"):
             # Approved addition persists in watchlist; ad-hoc cycle itself queues to next session window.
@@ -413,6 +546,12 @@ def build_alerts(products_state: dict[str, dict[str, Any]]) -> list[dict[str, An
     return clean_json(alerts)
 
 
+def _scalar_skew(v: Any) -> Any:
+    if isinstance(v, (list, tuple)):
+        return v[0] if v else None
+    return v
+
+
 def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) -> dict[str, Any]:
     """Slim desktop-facing projection: precomputed polylines/cells and formatted rows only."""
     products_view = {}
@@ -423,7 +562,7 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
         ds = st.get("desk_state") or {}
         h = st.get("health") or {}
         vol_rows = [[x["expiry"], fmt(x["tenor_days"], 0), fmt(next((sl["atm_iv"] * 100 for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), 0), 2),
-                     fmt(next((sl.get("skew_10pct_vol_points") for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), None)),
+                     fmt(_scalar_skew(next((sl.get("skew_10pct_vol_points") for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), None))),
                      str(next((sl["n_strikes"] for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), "")),
                      x["model"], str(next((sl["staleness_cycles"] for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), 0)),
                      fmt(next((sl["fit_ms"] for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), None), 1)] for x in s.get("model_badges", [])]
@@ -435,7 +574,7 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
                      fmt(ds.get("vrp_30"), 3), fmt(oz.get("vrp30"), 2), fmt(pz.get("vrp30"), 2)]]
         skew_rows = [[fmt(ds.get("rr25"), 2), fmt(oz.get("rr25"), 2), fmt(ds.get("term_slope"), 2), ds.get("term_label") or "", "Curve"]]
         spread_rows = [[x["near"], x["far"], fmt(x["spread"]), fmt(x["delta_d"]), fmt(x.get("z_ref")), "Yes" if x.get("stretch") else "No",
-                        x.get("curve_shape", ""), x.get("price_basis", "")] for x in sp.get("pairs", [])[:120]]
+                        x.get("curve_shape", ""), x.get("price_basis", "")] for x in sp.get("pairs", [])]
         net = g.get("net_including_structures") or g.get("net") or {}
         greeks_rows = [[fmt(net.get("delta")), fmt(net.get("gamma"), 4), fmt(net.get("vega")), fmt(net.get("theta")), fmt(net.get("rho"))]]
         scenario_rows = [[x["scenario"], fmt(x["pnl"])] for x in g.get("scenarios", [])]
@@ -478,8 +617,11 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
                     (st.get("health") or {}).get("data_vintage") or "", fmt(_age_min((st.get("health") or {}).get("last_run")), 0),
                     str((st.get("health") or {}).get("reject_count", 0)), fmt((st.get("health") or {}).get("fit_ms"), 0),
                     fmt((st.get("health") or {}).get("cycle_ms"), 0)] for p, st in sorted(full_state.get("products", {}).items())]
+    reg_opts = full_state.get("registry_options") or []
+    release_info = full_state.get("release_review") or {"release_approved_aggregate": False, "block_reason": "HUMAN_REVIEW_REQUIRED"}
     return clean_json({"schema_version": SCHEMA_VERSION, "seq": int(full_state.get("seq", 0)),
                        "updated_at": full_state.get("updated_at"), "products": products_view,
+                       "registry_options": reg_opts, "release_review": release_info,
                        "health_rows": health_rows, "candidate_index": global_candidates,
                        "alerts": full_state.get("alerts", [])[:30], "versions": full_state.get("versions", {}),
-                       "engine_status": "Connected" if products_view else "Awaiting baseline"})
+                       "engine_status": "Connected" if products_view else "Awaiting TqSdk run"})

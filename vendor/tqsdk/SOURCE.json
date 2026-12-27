@@ -1,0 +1,7 @@
+{
+  "url": "https://doc.shinnytech.com/tqsdk/latest/ai_editor/skills/tqsdk-trading-and-data.zip",
+  "file": "tqsdk-trading-and-data.zip",
+  "sha256": "e835c81cfdb4b3c6b447bad3e4ef08bea66c6aec5f2014c231b46e9c37121475",
+  "skill_entry": "tqsdk-trading-and-data/SKILL.md",
+  "purpose": "Official TqSdk agent reference pack read before wiring TqSdk data APIs"
+}

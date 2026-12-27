@@ -1,0 +1,25 @@
+[
+ {
+  "scope": "app",
+  "theme": "custom",
+  "genre": "modern-minimal",
+  "prompt": "P2 workbench screen for RB vol terminal: all Calibri, warm paper background, level-1 headings and level-1 text only, no footnotes or top notes",
+  "axes": "light/grotesk-sans/cool",
+  "posture": "restrained",
+  "screen": "volatility workbench table with fitted curve pane",
+  "states": [
+   "full",
+   "loading",
+   "empty",
+   "error",
+   "hover",
+   "focus-visible",
+   "active",
+   "disabled"
+  ],
+  "signature": "uncapped live volatility and pair ledger with fitted smile curves",
+  "waived": [],
+  "date": "2026-12-27",
+  "mode": "build"
+ }
+]

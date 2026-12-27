@@ -1,0 +1,4052 @@
+{
+  "schema_version": "1.0.0",
+  "source": "TqSdk query_quotes(ins_class='FUTURE', expired=False) and query_symbol_info",
+  "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+  "generated_at": "2026-12-27T04:19:40.442730+00:00",
+  "date": "2026-12-27",
+  "product_count": 90,
+  "commodity_product_count": 82,
+  "verified_product_count": 9,
+  "entries": [
+    {
+      "symbol": "AD",
+      "exchange": "SHFE",
+      "tq_product_id": "ad",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "铝合金2701",
+      "price_tick": 5.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "AG",
+      "exchange": "SHFE",
+      "tq_product_id": "ag",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪银2701",
+      "price_tick": 1.0,
+      "volume_multiple": 15.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "26:30:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "AL",
+      "exchange": "SHFE",
+      "tq_product_id": "al",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/al_o/",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪铝2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 5
+      },
+      "ltd_rule_source": "https://www.shfe.com.cn/products/option/nonferrousmetal/al_o/",
+      "oi_thresholds_lots": null,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "01:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "AO",
+      "exchange": "SHFE",
+      "tq_product_id": "ao",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "氧化铝2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "AU",
+      "exchange": "SHFE",
+      "tq_product_id": "au",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪金2701",
+      "price_tick": 0.02,
+      "volume_multiple": 1000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "26:30:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "BR",
+      "exchange": "SHFE",
+      "tq_product_id": "br",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "丁橡胶2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "BU",
+      "exchange": "SHFE",
+      "tq_product_id": "bu",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沥青2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "CM",
+      "exchange": "SHFE",
+      "tq_product_id": "cm",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "瓦楞原纸2705",
+      "price_tick": 1.0,
+      "volume_multiple": 60.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "CU",
+      "exchange": "SHFE",
+      "tq_product_id": "cu",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/cu_o/",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪铜2701",
+      "price_tick": 10.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 5
+      },
+      "ltd_rule_source": "https://www.shfe.com.cn/products/option/nonferrousmetal/cu_o/",
+      "oi_thresholds_lots": null,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "01:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "FU",
+      "exchange": "SHFE",
+      "tq_product_id": "fu",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "燃油2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "HC",
+      "exchange": "SHFE",
+      "tq_product_id": "hc",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "热卷2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "NI",
+      "exchange": "SHFE",
+      "tq_product_id": "ni",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪镍2701",
+      "price_tick": 10.0,
+      "volume_multiple": 1.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "OP",
+      "exchange": "SHFE",
+      "tq_product_id": "op",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "胶版纸2701",
+      "price_tick": 2.0,
+      "volume_multiple": 40.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PB",
+      "exchange": "SHFE",
+      "tq_product_id": "pb",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪铅2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "RB",
+      "exchange": "SHFE",
+      "tq_product_id": "rb",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "螺纹2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "RU",
+      "exchange": "SHFE",
+      "tq_product_id": "ru",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "橡胶2701",
+      "price_tick": 5.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SN",
+      "exchange": "SHFE",
+      "tq_product_id": "sn",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪锡2701",
+      "price_tick": 10.0,
+      "volume_multiple": 1.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SP",
+      "exchange": "SHFE",
+      "tq_product_id": "sp",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "纸浆2701",
+      "price_tick": 2.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SS",
+      "exchange": "SHFE",
+      "tq_product_id": "ss",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "不锈钢2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "WR",
+      "exchange": "SHFE",
+      "tq_product_id": "wr",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "线材2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "ZN",
+      "exchange": "SHFE",
+      "tq_product_id": "zn",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "https://www.shfe.com.cn/products/option/nonferrousmetal/zn_o/",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪锌2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 5
+      },
+      "ltd_rule_source": "https://www.shfe.com.cn/products/option/nonferrousmetal/zn_o/",
+      "oi_thresholds_lots": {
+        "lots": 5000,
+        "effective_from": "2025-11-10",
+        "citation": "https://www.shfe.com.cn/publicnotice/notice/202510/t20251016_829267.html"
+      },
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "01:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "BC",
+      "exchange": "INE",
+      "tq_product_id": "bc",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "国际铜2701",
+      "price_tick": 10.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "25:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "EC",
+      "exchange": "INE",
+      "tq_product_id": "ec",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "欧线集运2612",
+      "price_tick": 0.5,
+      "volume_multiple": 50.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "LU",
+      "exchange": "INE",
+      "tq_product_id": "lu",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "低硫燃料油2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "NR",
+      "exchange": "INE",
+      "tq_product_id": "nr",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "20号胶2701",
+      "price_tick": 5.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SC",
+      "exchange": "INE",
+      "tq_product_id": "sc",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "https://www.ine.cn/eng/market/options/sc/contract/",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "原油2701",
+      "price_tick": 0.1,
+      "volume_multiple": 1000.0,
+      "ltd_rule": {
+        "kind": "last_n_trading_day_prior_month",
+        "n": 13
+      },
+      "ltd_rule_source": "https://www.ine.cn/eng/market/options/sc/contract/",
+      "oi_thresholds_lots": [
+        {
+          "lots": 5000,
+          "effective_from": "2025-11-10",
+          "citation": "https://www.ine.cn/publicnotice/notice/202510/t20251016_829265.html"
+        },
+        {
+          "lots": 10000,
+          "effective_to": "2025-11-07",
+          "citation": "https://www.ine.cn/news/notice/4398.html"
+        }
+      ],
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "02:30",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "26:30:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "A",
+      "exchange": "DCE",
+      "tq_product_id": "a",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "豆一2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "B",
+      "exchange": "DCE",
+      "tq_product_id": "b",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "豆二2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "BB",
+      "exchange": "DCE",
+      "tq_product_id": "bb",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "胶板2701",
+      "price_tick": 0.05,
+      "volume_multiple": 500.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "BZ",
+      "exchange": "DCE",
+      "tq_product_id": "bz",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "纯苯2612",
+      "price_tick": 1.0,
+      "volume_multiple": 30.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "C",
+      "exchange": "DCE",
+      "tq_product_id": "c",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "玉米2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "CS",
+      "exchange": "DCE",
+      "tq_product_id": "cs",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "淀粉2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "EB",
+      "exchange": "DCE",
+      "tq_product_id": "eb",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "苯乙烯2612",
+      "price_tick": 1.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "EG",
+      "exchange": "DCE",
+      "tq_product_id": "eg",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "甘醇2612",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "FB",
+      "exchange": "DCE",
+      "tq_product_id": "fb",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "纤板2701",
+      "price_tick": 0.5,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "I",
+      "exchange": "DCE",
+      "tq_product_id": "i",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "铁矿2701",
+      "price_tick": 0.5,
+      "volume_multiple": 100.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "J",
+      "exchange": "DCE",
+      "tq_product_id": "j",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "焦炭2701",
+      "price_tick": 0.5,
+      "volume_multiple": 100.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "JD",
+      "exchange": "DCE",
+      "tq_product_id": "jd",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "鸡蛋2612",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "JM",
+      "exchange": "DCE",
+      "tq_product_id": "jm",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "焦煤2701",
+      "price_tick": 0.5,
+      "volume_multiple": 60.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "L",
+      "exchange": "DCE",
+      "tq_product_id": "l",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "聚乙烯2701",
+      "price_tick": 1.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "LG",
+      "exchange": "DCE",
+      "tq_product_id": "lg",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "原木2701",
+      "price_tick": 0.5,
+      "volume_multiple": 90.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "LH",
+      "exchange": "DCE",
+      "tq_product_id": "lh",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "http://www.dce.com.cn/dalianshangpin/sspz/8606123/8606124/8608208/index.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "生猪2701",
+      "price_tick": 5.0,
+      "volume_multiple": 16.0,
+      "ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 12
+      },
+      "ltd_rule_source": "http://www.dce.com.cn/dalianshangpin/sspz/8606123/8606124/8608208/index.html",
+      "oi_thresholds_lots": null,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": null,
+        "night_end": null,
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "M",
+      "exchange": "DCE",
+      "tq_product_id": "m",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "http://www.dce.com.cn/dalianshangpin/sspz/487396/487400/1499431/index.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "豆粕2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 12
+      },
+      "ltd_rule_source": "http://www.dce.com.cn/dalianshangpin/sspz/487396/487400/1499431/index.html",
+      "oi_thresholds_lots": null,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "P",
+      "exchange": "DCE",
+      "tq_product_id": "p",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "棕榈2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PG",
+      "exchange": "DCE",
+      "tq_product_id": "pg",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "LPG2612",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PP",
+      "exchange": "DCE",
+      "tq_product_id": "pp",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "http://www.dce.com.cn/dalianshangpin/sspz/6226623/hyygz75/6227284/index.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "PP2701",
+      "price_tick": 1.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 12
+      },
+      "ltd_rule_source": "http://www.dce.com.cn/dalianshangpin/sspz/6226623/hyygz75/6227284/index.html",
+      "oi_thresholds_lots": null,
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "RR",
+      "exchange": "DCE",
+      "tq_product_id": "rr",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "粳米2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "V",
+      "exchange": "DCE",
+      "tq_product_id": "v",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "PVC2701",
+      "price_tick": 1.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "Y",
+      "exchange": "DCE",
+      "tq_product_id": "y",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "豆油2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": {
+        "kind": "nth_trading_day_prior_month",
+        "n": 10,
+        "rule_source": "memory_backfill",
+        "verification_state": "unverified_memory_backfill",
+        "note": "Backfilled from memory under rule_source memory_backfill; never asserted for current unverified calibration"
+      },
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "AP",
+      "exchange": "CZCE",
+      "tq_product_id": "AP",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "苹果2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "CF",
+      "exchange": "CZCE",
+      "tq_product_id": "CF",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "棉花2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "CJ",
+      "exchange": "CZCE",
+      "tq_product_id": "CJ",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "红枣2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "CY",
+      "exchange": "CZCE",
+      "tq_product_id": "CY",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "棉纱2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "FG",
+      "exchange": "CZCE",
+      "tq_product_id": "FG",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "玻璃2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "JR",
+      "exchange": "CZCE",
+      "tq_product_id": "JR",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "粳稻2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "MA",
+      "exchange": "CZCE",
+      "tq_product_id": "MA",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "https://www.czce.com.cn/cn/sspz/jc/H077002008index_1.htm",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "甲醇2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": {
+        "kind": "before_calendar_day_last_n",
+        "calendar_day": 15,
+        "n": 3,
+        "effective_contract_min": "2401",
+        "prior_rule": {
+          "kind": "nth_trading_day_prior_month",
+          "n": 3
+        },
+        "revision_citation": "http://www.czce.com.cn/cn/uploadfile/2022/11/04/20221104151904467.docx"
+      },
+      "ltd_rule_source": "https://www.czce.com.cn/cn/sspz/jc/H077002008index_1.htm",
+      "oi_thresholds_lots": {
+        "lots": 10000,
+        "citation": "http://www.czce.com.cn/cn/uploadfile/2022/11/04/20221104151904467.docx"
+      },
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "OI",
+      "exchange": "CZCE",
+      "tq_product_id": "OI",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "菜油2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PF",
+      "exchange": "CZCE",
+      "tq_product_id": "PF",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "短纤2701",
+      "price_tick": 2.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PK",
+      "exchange": "CZCE",
+      "tq_product_id": "PK",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "花生仁2701",
+      "price_tick": 2.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PL",
+      "exchange": "CZCE",
+      "tq_product_id": "PL",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "丙烯2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PM",
+      "exchange": "CZCE",
+      "tq_product_id": "PM",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "普麦2701",
+      "price_tick": 1.0,
+      "volume_multiple": 50.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PR",
+      "exchange": "CZCE",
+      "tq_product_id": "PR",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "瓶片2701",
+      "price_tick": 2.0,
+      "volume_multiple": 15.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PX",
+      "exchange": "CZCE",
+      "tq_product_id": "PX",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "对二甲苯2701",
+      "price_tick": 2.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "RI",
+      "exchange": "CZCE",
+      "tq_product_id": "RI",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "早稻2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "RM",
+      "exchange": "CZCE",
+      "tq_product_id": "RM",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "菜粕2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "RS",
+      "exchange": "CZCE",
+      "tq_product_id": "RS",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "菜籽2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SA",
+      "exchange": "CZCE",
+      "tq_product_id": "SA",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "纯碱2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SF",
+      "exchange": "CZCE",
+      "tq_product_id": "SF",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "硅铁2701",
+      "price_tick": 2.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SH",
+      "exchange": "CZCE",
+      "tq_product_id": "SH",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "烧碱2701",
+      "price_tick": 1.0,
+      "volume_multiple": 30.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SM",
+      "exchange": "CZCE",
+      "tq_product_id": "SM",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "锰硅2701",
+      "price_tick": 2.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SO",
+      "exchange": "CZCE",
+      "tq_product_id": "SO",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "葵花籽油2705",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SR",
+      "exchange": "CZCE",
+      "tq_product_id": "SR",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "白糖2701",
+      "price_tick": 1.0,
+      "volume_multiple": 10.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "TA",
+      "exchange": "CZCE",
+      "tq_product_id": "TA",
+      "asset_class": "commodity",
+      "verification_state": "verified",
+      "verifier": "official_exchange_rule_review",
+      "date": "2026-12-27",
+      "citation": "https://www.czce.com.cn/cn/sspz/pta/bzhy/qqhy/H077002005001002index_1.htm",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "PTA2701",
+      "price_tick": 2.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": {
+        "kind": "before_calendar_day_last_n",
+        "calendar_day": 15,
+        "n": 3,
+        "effective_contract_min": "2401",
+        "prior_rule": {
+          "kind": "nth_trading_day_prior_month",
+          "n": 3
+        },
+        "revision_citation": "http://www.czce.com.cn/cn/uploadfile/2022/11/04/20221104151904467.docx"
+      },
+      "ltd_rule_source": "https://www.czce.com.cn/cn/sspz/pta/bzhy/qqhy/H077002005001002index_1.htm",
+      "oi_thresholds_lots": {
+        "lots": 10000,
+        "citation": "https://www.czce.com.cn/cn/sspz/pta/bzhy/qqhy/H077002005001002index_1.htm"
+      },
+      "session_window": {
+        "day": [
+          [
+            "09:00",
+            "10:15"
+          ],
+          [
+            "10:30",
+            "11:30"
+          ],
+          [
+            "13:30",
+            "15:00"
+          ]
+        ],
+        "night_start": "21:00",
+        "night_end": "23:00",
+        "annual_sessions": 243
+      },
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "official_verified_rule",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": null
+    },
+    {
+      "symbol": "UR",
+      "exchange": "CZCE",
+      "tq_product_id": "UR",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "尿素2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "WH",
+      "exchange": "CZCE",
+      "tq_product_id": "WH",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "强麦2701",
+      "price_tick": 1.0,
+      "volume_multiple": 20.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "ZC",
+      "exchange": "CZCE",
+      "tq_product_id": "ZC",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "郑煤2701",
+      "price_tick": 0.2,
+      "volume_multiple": 100.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": [
+          [
+            "21:00:00",
+            "23:00:00"
+          ]
+        ]
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "LC",
+      "exchange": "GFEX",
+      "tq_product_id": "lc",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "碳酸锂2701",
+      "price_tick": 20.0,
+      "volume_multiple": 1.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "LI",
+      "exchange": "GFEX",
+      "tq_product_id": "li",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "氢氧化锂2706",
+      "price_tick": 20.0,
+      "volume_multiple": 1.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PD",
+      "exchange": "GFEX",
+      "tq_product_id": "pd",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "钯2702",
+      "price_tick": 0.05,
+      "volume_multiple": 1000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PS",
+      "exchange": "GFEX",
+      "tq_product_id": "ps",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "多晶硅2701",
+      "price_tick": 5.0,
+      "volume_multiple": 3.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "PT",
+      "exchange": "GFEX",
+      "tq_product_id": "pt",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "铂2702",
+      "price_tick": 0.05,
+      "volume_multiple": 1000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "SI",
+      "exchange": "GFEX",
+      "tq_product_id": "si",
+      "asset_class": "commodity",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "工业硅2701",
+      "price_tick": 5.0,
+      "volume_multiple": 5.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:00:00",
+            "10:15:00"
+          ],
+          [
+            "10:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:30:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "PRODUCT_RULE_NOT_VERIFIED"
+    },
+    {
+      "symbol": "IC",
+      "exchange": "CFFEX",
+      "tq_product_id": "IC",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "中证2701",
+      "price_tick": 0.2,
+      "volume_multiple": 200.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "IF",
+      "exchange": "CFFEX",
+      "tq_product_id": "IF",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "沪深2701",
+      "price_tick": 0.2,
+      "volume_multiple": 300.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "IH",
+      "exchange": "CFFEX",
+      "tq_product_id": "IH",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "上证2701",
+      "price_tick": 0.2,
+      "volume_multiple": 300.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "IM",
+      "exchange": "CFFEX",
+      "tq_product_id": "IM",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "IM2701",
+      "price_tick": 0.2,
+      "volume_multiple": 200.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:00:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "T",
+      "exchange": "CFFEX",
+      "tq_product_id": "T",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "债十2703",
+      "price_tick": 0.005,
+      "volume_multiple": 10000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:15:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "TF",
+      "exchange": "CFFEX",
+      "tq_product_id": "TF",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "债五2703",
+      "price_tick": 0.005,
+      "volume_multiple": 10000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:15:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "TL",
+      "exchange": "CFFEX",
+      "tq_product_id": "TL",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "债三十2703",
+      "price_tick": 0.01,
+      "volume_multiple": 10000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:15:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    },
+    {
+      "symbol": "TS",
+      "exchange": "CFFEX",
+      "tq_product_id": "TS",
+      "asset_class": "financial",
+      "verification_state": "unverified",
+      "verifier": "tqsdk_instrument_registry_presence_only",
+      "date": "2026-12-27",
+      "citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "tqsdk_instrument_citation": "https://doc.shinnytech.com/tqsdk/latest/reference/tqsdk.api.html",
+      "instrument_name_sample": "债二2703",
+      "price_tick": 0.002,
+      "volume_multiple": 20000.0,
+      "ltd_rule": null,
+      "ltd_rule_source": null,
+      "oi_thresholds_lots": null,
+      "session_window": null,
+      "tq_session_window_hint": {
+        "day": [
+          [
+            "09:30:00",
+            "11:30:00"
+          ],
+          [
+            "13:00:00",
+            "15:15:00"
+          ]
+        ],
+        "night": null
+      },
+      "rule_source": "unverified_null_threshold",
+      "pre_2024_ltd_rule": null,
+      "calibration_fail_closed_reason": "FINANCIAL_FUTURES_OUTSIDE_COMMODITY_SCOPE"
+    }
+  ]
+}

@@ -6,11 +6,10 @@ namespace CnVolTerminal;
 public sealed class DeskPanelView : UserControl
 {
     private readonly string _panelId;
-    private readonly Label _noteLabel;
+    private readonly Label _heading;
     private readonly Button _detachButton;
-    private readonly Button? _dismissButton;
-    private readonly Button? _drillButton;
     private readonly Dictionary<BufferedGrid, (string[] Headers, List<string[]> Rows)> _grids = new();
+    private readonly List<BufferedGrid> _gridOrder = new();
     private BufferedGrid? _activeGrid;
     private HeatmapControl? _heat;
     private PolylineControl? _poly;
@@ -25,133 +24,129 @@ public sealed class DeskPanelView : UserControl
     public DeskPanelView(string panelId, string title, string[] mainHeaders, Action<string>? onProductSwitch = null)
     {
         _panelId = panelId;
-        BackColor = Color.FromArgb(12, 16, 20);
-        ForeColor = Color.Gainsboro;
+        BackColor = UiTokens.Canvas;
+        ForeColor = UiTokens.Ink;
+        Font = UiTokens.Body;
         Dock = DockStyle.Fill;
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = BackColor };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(12, 8, 12, 12) };
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var top = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(20, 28, 36) };
-        _noteLabel = new Label { Text = title, AutoSize = false, Dock = DockStyle.Left, Width = 680, ForeColor = Color.FromArgb(255, 190, 70), Font = new Font("Consolas", 9f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
-        _detachButton = MakeButton("Detach", (_, _) => DetachRequested?.Invoke(this));
-        _detachButton.Dock = DockStyle.Right;
-        top.Controls.Add(_noteLabel);
-        top.Controls.Add(_detachButton);
+        // Level-1 heading row with functional controls only (no notes, badges or endnotes).
+        var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _heading = new Label { Text = title, AutoSize = false, Dock = DockStyle.Fill, ForeColor = UiTokens.Ink, Font = UiTokens.Heading, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(2, 0, 8, 0) };
+        var actions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
 
+        _detachButton = MakeButton("Detach", (_, _) => DetachRequested?.Invoke(this));
+        actions.Controls.Add(_detachButton);
         if (panelId == "candidates")
         {
-            _dismissButton = MakeButton("Dismiss", (_, _) =>
+            var dismiss = MakeButton("Dismiss", (_, _) =>
             {
                 if (_activeGrid is not null && _activeGrid.CurrentRow?.Index is int idx)
                 {
-                    var rows = _grids[_activeGrid].Rows;
-                    if (idx >= 0 && idx < rows.Count && _lastRoot?["candidate_index"] is JsonArray ci && idx < ci.Count)
+                    if (idx >= 0 && idx < _grids[_activeGrid].Rows.Count && _lastRoot?["candidate_index"] is JsonArray ci && idx < ci.Count)
                     {
                         var prod = ci[idx]?["product"]?.ToString() ?? "";
                         DismissRequested?.Invoke(prod + "|" + (ci[idx]?["row"] as JsonArray)?[0]?.ToString(), prod);
                     }
                 }
             });
-            _dismissButton.Dock = DockStyle.Right;
-            top.Controls.Add(_dismissButton);
+            actions.Controls.Add(dismiss);
         }
         if (panelId == "greeks")
         {
-            _drillButton = MakeButton("Drilldown", (_, _) => DrilldownRequested?.Invoke(_product));
-            _drillButton.Dock = DockStyle.Right;
-            top.Controls.Add(_drillButton);
+            var drill = MakeButton("Drilldown", (_, _) => DrilldownRequested?.Invoke(_product));
+            actions.Controls.Add(drill);
         }
+        top.Controls.Add(_heading, 0, 0);
+        top.Controls.Add(actions, 1, 0);
         root.Controls.Add(top, 0, 0);
-        var body = new Panel { Dock = DockStyle.Fill, BackColor = BackColor };
+
+        var body = new Panel { Dock = DockStyle.Fill, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
         root.Controls.Add(body, 0, 1);
         Controls.Add(root);
 
         if (panelId == "vol")
         {
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = BackColor };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
-            split.Controls.Add(WrapGrid("Smile Table", mainHeaders), 0, 0);
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, BackColor = BackColor };
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-            _poly = new PolylineControl { Dock = DockStyle.Fill };
-            _heat = new HeatmapControl { Dock = DockStyle.Fill };
-            right.Controls.Add(WrapCaption("Smile Lines", _poly), 0, 0);
-            right.Controls.Add(WrapCaption("Heatmap Cells", _heat), 0, 1);
+            // One supporting chart column and the tabular spine; layout explains without sub-captions.
+            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+            var g = CreateGrid(mainHeaders);
+            g.Margin = new Padding(0, 0, 8, 0);
+            split.Controls.Add(g, 0, 0);
+            var right = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
+            right.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
+            _poly = new PolylineControl { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 4) };
+            _heat = new HeatmapControl { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
+            right.Controls.Add(_poly, 0, 0);
+            right.Controls.Add(_heat, 0, 1);
             split.Controls.Add(right, 1, 0);
             body.Controls.Add(split);
         }
         else if (panelId == "greeks")
         {
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, BackColor = BackColor };
-            for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.Percent, i == 0 ? 24 : 38));
-            layout.Controls.Add(WrapGrid("Net Greeks", mainHeaders.Take(5).ToArray()), 0, 0);
-            layout.Controls.Add(WrapGrid("Scenario Shock", new[] { "Scenario", "Shock PnL" }), 0, 1);
-            layout.Controls.Add(WrapGrid("Expiry Ladder", new[] { "Expiry", "Delta", "Gamma", "Vega 1PCT", "Theta Day", "Rho 1PCT" }), 0, 2);
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.Percent, i == 0 ? 22 : 39));
+            var g0 = CreateGrid(mainHeaders.Take(5).ToArray()); g0.Margin = new Padding(0, 0, 0, 4);
+            var g1 = CreateGrid(new[] { "Scenario", "Shock PnL" }); g1.Margin = new Padding(0, 4, 0, 4);
+            var g2 = CreateGrid(new[] { "Expiry", "Delta", "Gamma", "Vega 1PCT", "Theta Day", "Rho 1PCT" }); g2.Margin = new Padding(0, 4, 0, 0);
+            layout.Controls.Add(g0, 0, 0);
+            layout.Controls.Add(g1, 0, 1);
+            layout.Controls.Add(g2, 0, 2);
             body.Controls.Add(layout);
         }
         else if (panelId == "skew")
         {
-            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = BackColor };
+            var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70));
             split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
-            split.Controls.Add(WrapGrid("Skew Table", mainHeaders), 0, 0);
+            var g = CreateGrid(mainHeaders); g.Margin = new Padding(0, 0, 8, 0);
             _poly = new PolylineControl { Dock = DockStyle.Fill };
-            split.Controls.Add(WrapCaption("Term Curve", _poly), 1, 0);
+            split.Controls.Add(g, 0, 0);
+            split.Controls.Add(_poly, 1, 0);
             body.Controls.Add(split);
         }
         else
         {
-            body.Controls.Add(CreateGrid(title, mainHeaders));
+            body.Controls.Add(CreateGrid(mainHeaders));
         }
     }
 
     private static Button MakeButton(string text, EventHandler handler)
     {
-        var b = new Button { Text = text, Width = 88, BackColor = Color.FromArgb(36, 50, 64), ForeColor = Color.FromArgb(255, 200, 90), FlatStyle = FlatStyle.Flat, Font = new Font("Consolas", 9f), Margin = new Padding(2) };
-        b.FlatAppearance.BorderColor = Color.FromArgb(70, 90, 110);
+        var b = new Button
+        {
+            Text = text, AutoSize = true, Height = 32, Width = 86, FlatStyle = FlatStyle.Flat,
+            BackColor = UiTokens.Toolbar, ForeColor = UiTokens.Ink, Font = UiTokens.ButtonFont,
+            Margin = new Padding(4, 4, 0, 2), Cursor = Cursors.Hand, TabStop = true,
+        };
+        b.FlatAppearance.BorderColor = UiTokens.Rule;
+        b.FlatAppearance.BorderSize = 1;
+        b.GotFocus += (_, _) => b.FlatAppearance.BorderColor = UiTokens.Accent;
+        b.LostFocus += (_, _) => b.FlatAppearance.BorderColor = UiTokens.Rule;
         b.Click += handler;
         return b;
     }
 
-    private BufferedGrid CreateGrid(string caption, string[] headers)
+    private BufferedGrid CreateGrid(string[] headers)
     {
-        var g = new BufferedGrid { Dock = DockStyle.Fill };
+        var g = new BufferedGrid { Dock = DockStyle.Fill, Font = UiTokens.Body };
         g.SetData(headers, Array.Empty<string[]>());
         g.Enter += (_, _) => _activeGrid = g;
         g.MouseDown += (_, _) => _activeGrid = g;
         _grids[g] = (headers, new List<string[]>());
+        _gridOrder.Add(g);
         _activeGrid ??= g;
         return g;
     }
 
-    private Control WrapGrid(string caption, string[] headers) => WrapCaption(caption, CreateGrid(caption, headers));
-
-    private static Control WrapCaption(string caption, Control child)
-    {
-        if (!LabelRules.IsValidLabel(caption)) throw new ArgumentException(caption);
-        var panel = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(12, 16, 20) };
-        var lbl = new Label { Text = caption, Dock = DockStyle.Top, Height = 22, ForeColor = Color.FromArgb(255, 190, 70), Font = new Font("Consolas", 9f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft };
-        child.Dock = DockStyle.Fill;
-        panel.Controls.Add(child);
-        panel.Controls.Add(lbl);
-        return panel;
-    }
-
-    private void Put(BufferedGrid grid, IReadOnlyList<string[]> rows)
-    {
-        _grids[grid] = (grid.Headers, rows.ToList());
-        grid.SetData(grid.Headers, rows);
-    }
-
-    private BufferedGrid FindGrid(string caption)
-    {
-        foreach (var kv in _grids) if (kv.Value.Headers.Length > 0 && kv.Key.Parent is Panel p) { }
-        return _grids.Keys.ElementAt(caption == "Scenario Shock" ? 1 : caption == "Expiry Ladder" ? 2 : 0);
-    }
+    private static void Put(BufferedGrid grid, List<string[]> rows) => grid.SetData(grid.Headers, rows);
 
     public void Bind(string product, JsonNode root)
     {
@@ -162,50 +157,51 @@ public sealed class DeskPanelView : UserControl
         switch (_panelId)
         {
             case "vol":
-                Put(_grids.Keys.First(), PanelJson.Rows(pv));
+                Put(_gridOrder[0], PanelJson.Rows(pv));
                 var lines = new List<JsonArray?>();
                 if (pv?["chart"]?["polylines"] is JsonArray polys)
                     foreach (var item in polys) lines.Add(item?["points"] as JsonArray);
                 _poly?.SetPolylines(lines);
                 _heat?.SetCells(pv?["chart"]?["heatmap_cells"] as JsonArray);
-                _noteLabel.Text = ($"{pv?["badges"]} Seam {pv?["seam"]} {pv?["stale_badge"]}").Replace('-', ' ');
                 break;
-            case "vrp": Put(_grids.Keys.First(), PanelJson.Rows(pv)); break;
+            case "vrp":
+            case "spread":
+            case "structures":
+                Put(_gridOrder[0], PanelJson.Rows(pv));
+                break;
             case "skew":
-                Put(_grids.Keys.First(), PanelJson.Rows(pv));
+                Put(_gridOrder[0], PanelJson.Rows(pv));
                 var termLine = new List<JsonArray?>();
                 if (pv?["chart"]?["term_polyline"] is JsonArray tp) termLine.Add(tp);
                 _poly?.SetPolylines(termLine);
-                _noteLabel.Text = pv?["rows"] is JsonArray { Count: > 0 } r0 ? "" : "No data";
-                break;
-            case "spread":
-                Put(_grids.Keys.First(), PanelJson.Rows(pv));
-                _noteLabel.Text = $"Curve {pv?["term"]} {pv?["roll"]}";
                 break;
             case "greeks":
-                Put(_grids.Keys.ElementAt(0), PanelJson.Rows(pv));
-                Put(_grids.Keys.ElementAt(1), ReadScenarioRows(pv));
-                Put(_grids.Keys.ElementAt(2), ReadLadderRows(pv));
-                break;
-            case "structures":
-                Put(_grids.Keys.First(), PanelJson.Rows(pv));
+                Put(_gridOrder[0], PanelJson.Rows(pv));
+                Put(_gridOrder[1], ReadArr(pv?["scenario_rows"]));
+                Put(_gridOrder[2], ReadLadderRows(pv));
                 break;
             case "candidates":
-                if (_panelId == "candidates" && root["candidate_index"] is JsonArray ci)
-                {
-                    var rows = new List<string[]>();
-                    foreach (var item in ci)
-                        if (item?["row"] is JsonArray a) rows.Add(a.Select(x => x?.ToString() ?? "").ToArray());
-                    Put(_grids.Keys.First(), rows);
-                }
+                Put(_gridOrder[0], ReadCandidateRows(root));
+                break;
+            case "health":
+                Put(_gridOrder[0], PanelJson.RootRows(root, "health_rows"));
                 break;
         }
     }
 
-    private static List<string[]> ReadScenarioRows(JsonObject? pv)
+    private static List<string[]> ReadCandidateRows(JsonNode root)
     {
         var rows = new List<string[]>();
-        if (pv?["scenario_rows"] is JsonArray arr)
+        if (root["candidate_index"] is JsonArray ci)
+            foreach (var item in ci)
+                if (item?["row"] is JsonArray a) rows.Add(a.Select(x => x?.ToString() ?? "").ToArray());
+        return rows;
+    }
+
+    private static List<string[]> ReadArr(JsonNode? node)
+    {
+        var rows = new List<string[]>();
+        if (node is JsonArray arr)
             foreach (var r in arr) if (r is JsonArray a) rows.Add(a.Select(x => x?.ToString() ?? "").ToArray());
         return rows;
     }
@@ -224,9 +220,14 @@ public sealed class DeskPanelView : UserControl
     public (string[] Headers, List<string[]> Rows) ActiveTable()
     {
         if (_activeGrid is not null && _grids.TryGetValue(_activeGrid, out var v)) return v;
-        var first = _grids.First();
-        return first.Value;
+        return _grids[_gridOrder[0]];
     }
 
-    public double PaintP95() => _grids.Count == 0 ? 0 : _grids.Keys.Max(g => g.PaintP95);
+    public double PaintP95()
+    {
+        var p = _grids.Count == 0 ? 0 : _gridOrder.Max(g => g.PaintP95);
+        if (_heat is not null) p = Math.Max(p, _heat.PaintP95);
+        if (_poly is not null) p = Math.Max(p, _poly.PaintP95);
+        return p;
+    }
 }

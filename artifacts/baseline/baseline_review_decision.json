@@ -1,8 +1,10 @@
 {
   "review_status": "approved",
-  "reviewer": "Automated release review (not human sign-off)",
-  "reviewed_at": "2026-12-26T16:25:00.063997+00:00",
-  "baseline_run_id": "faacb49714ee49ac",
+  "reviewer": "ci automated reviewer",
+  "reviewer_type": "automated",
+  "reviewed_at": "2026-12-27T04:48:40.260473+00:00",
+  "baseline_run_id": "5daf8c8821d9494a",
   "scorecard_passed_at_review": true,
-  "notes": "SC baseline automated release gates passed; human reviewer sign-off separate"
+  "notes": "Automated baseline gates passed on live TqSdk EOD data; release aggregate still blocked pending human review.",
+  "human_signoff": false
 }

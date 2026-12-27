@@ -20,3 +20,6 @@ bundle/
 *.zip
 artifacts/raw_spread/
 artifacts/expost/cross_check_log.jsonl
+*.parquet
+artifacts/product_states/
+.hallmark/shots/

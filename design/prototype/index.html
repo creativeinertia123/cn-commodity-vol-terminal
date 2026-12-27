@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="RB volatility workbench for China commodity options over local WebSocket with TqSdk settlement and Calibri level-1 layout.">
+  <title>RB Vol Terminal</title>
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <div class="workbench">
+    <header class="toolbar">
+      <select id="registry-select" class="control" aria-label="Registry ticker"></select>
+      <input id="command-input" class="control" type="text" placeholder="Ticker or command, for example SC or I" aria-label="Command input">
+      <select id="state-select" class="control" aria-label="Data view state">
+        <option value="full">Full data</option>
+        <option value="loading">Loading state</option>
+        <option value="empty">Empty state</option>
+        <option value="error">Error state</option>
+      </select>
+      <p id="status-line" class="status-text">Engine connected, Release pending human review</p>
+    </header>
+    <nav class="tabs" role="tablist" aria-label="Workbench panels">
+        <button type="button" class="tab" role="tab" data-tab="vol" aria-selected="true">Vol Surface</button>
+        <button type="button" class="tab" role="tab" data-tab="vrp" aria-selected="false">VRP Panel</button>
+        <button type="button" class="tab" role="tab" data-tab="skew" aria-selected="false">Skew Term</button>
+        <button type="button" class="tab" role="tab" data-tab="spread" aria-selected="false">Spread Desk</button>
+        <button type="button" class="tab" role="tab" data-tab="greeks" aria-selected="false">Greeks</button>
+        <button type="button" class="tab" role="tab" data-tab="structures" aria-selected="false">Structures</button>
+        <button type="button" class="tab" role="tab" data-tab="candidates" aria-selected="false">Candidates</button>
+        <button type="button" class="tab" role="tab" data-tab="health" aria-selected="false">Data Health</button>
+        <button type="button" class="tab" role="tab" data-tab="guide" aria-selected="false">Desk Guide</button>
+    </nav>
+    <main id="stage" class="stage" aria-live="polite"></main>
+  </div>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

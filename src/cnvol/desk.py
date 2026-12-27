@@ -57,9 +57,11 @@ class DeskEngine:
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.history_file = self.state_dir / "desk_history.jsonl"
         self.candidate_file = self.state_dir / "candidates.json"
+        self._io_lock = __import__('threading').RLock()
 
     def run(self, product: str, surface_state: dict[str, Any], spread_state: dict[str, Any],
-            as_of_iso: str, prior_candidates: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+            as_of_iso: str, prior_candidates: list[dict[str, Any]] | None = None,
+            tq_history_seed: list[dict[str, Any]] | None = None, tq_seed_meta: dict[str, Any] | None = None) -> dict[str, Any]:
         cfg = self.products[product]
         annual = float(cfg["session_window"].get("annual_sessions", 243))
         surface = BlendedSurface.from_dict(surface_state["surface_grid"])
@@ -101,7 +103,9 @@ class DeskEngine:
         from .util import parse_ts
         _asof_dt = parse_ts(as_of_iso)
         if self.history_file.exists():
-            for line in self.history_file.read_text(encoding="utf-8").splitlines():
+            with self._io_lock:
+                _hist_lines = self.history_file.read_text(encoding="utf-8").splitlines()
+            for line in _hist_lines:
                 if not line.strip():
                     continue
                 import json
@@ -113,8 +117,22 @@ class DeskEngine:
                             past.append(rec)
                     except Exception:
                         continue
-        # Also allow prior explicit history rows supplied in surface state for deterministic replay tests.
-        past.extend(surface_state.get("desk_history_override", []))
+        # TqSdk historical own-history seed: every record carries a TqSdk bar timestamp strictly before as_of.
+        by_asof: dict[str, dict[str, Any]] = {str(p["as_of"]): p for p in past}
+        seed_used = 0
+        for rec in (tq_history_seed or []):
+            if rec.get("as_of"):
+                try:
+                    rdt = parse_ts(rec["as_of"])
+                    if rdt < _asof_dt and rdt >= _asof_dt - timedelta(days=365):
+                        by_asof[str(rec["as_of"])] = rec
+                        seed_used += 1
+                except Exception:
+                    continue
+        for rec in surface_state.get("desk_history_override", []):
+            if rec.get("as_of"):
+                by_asof[str(rec["as_of"])] = rec
+        past = list(by_asof.values())
         own = {
             "vrp30": _z([p.get("vrp_30") for p in past], vrp["30"]),
             "iv30": _z([p.get("iv_30") for p in past], iv30),
@@ -141,12 +159,16 @@ class DeskEngine:
                   "vrp_30": vrp["30"], "vrp_60": vrp["60"], "vrp_90": vrp["90"], "rr25": rr25, "term_slope": term_slope,
                   "term_label": spread_state.get("term_label"), "own_z": own, "peer_z": {"status": "pending_cross_section"},
                   "rv_window_sessions": rv_sessions, "rv_vintage": vintage, "spread_signal_z": spread_z,
+                  "own_history_source": ("tqsdk_history_seed" if seed_used > 0 else ("local_engine_history" if past else "sparse_no_history")),
+                  "own_history_seed_rows": seed_used,
+                  "own_history_seed_provenance": clean_json(tq_seed_meta or {}),
                   "seasonal_context": seasonal_tags,
                   "commodity_priors_note": "VRP can be negative in backwardation and call skew can dominate in commodity rallies"}
         # Append only completed snapshot evaluation to history after computing past-only own z.
-        with self.history_file.open("a", encoding="utf-8") as fh:
-            import json
-            fh.write(json.dumps(clean_json({k: record[k] for k in ("product", "as_of", "iv_30", "vrp_30", "rr25", "term_slope")}), ensure_ascii=False) + "\n")
+        with self._io_lock:
+            with self.history_file.open("a", encoding="utf-8") as fh:
+                import json
+                fh.write(json.dumps(clean_json({k: record[k] for k in ("product", "as_of", "iv_30", "vrp_30", "rr25", "term_slope")}), ensure_ascii=False) + "\n")
         candidates = self._candidates(record, prior_candidates, as_of_iso)
         record["candidates"] = candidates
         return clean_json(record)

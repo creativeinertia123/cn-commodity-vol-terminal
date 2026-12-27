@@ -33,6 +33,8 @@ class EngineHub:
         self.panel_specs = load_json(ROOT / "config/panel_specs.json")
         self.guide = load_json(ROOT / "artifacts/guide.json") or load_json(ROOT / "desktop/CnVolTerminal/guide.json")
         self.clients: dict[Any, ClientSub] = {}
+        self.service.state["registry_options"] = getattr(self.service, "registry_options", self.service.state.get("registry_options", []))
+        self.service.state["release_review"] = self.service.release_approved_aggregate()
         self.prev_view = build_view_state(self.service.state, self.panel_specs)
         self.wire_seq = int(self.prev_view.get("seq", 0))
         self.op_lock = asyncio.Lock()
@@ -67,6 +69,8 @@ class EngineHub:
         return out
 
     async def broadcast_diff(self) -> None:
+        self.service.state["release_review"] = self.service.release_approved_aggregate()
+        self.service.state["registry_options"] = getattr(self.service, "registry_options", [])
         new_view = build_view_state(self.service.state, self.panel_specs)
         old_view = self.prev_view
         ops = deep_diff(old_view, new_view)
@@ -126,10 +130,11 @@ class EngineHub:
             from .util import append_jsonl
             append_jsonl(self.service.state_dir / "desktop_telemetry.jsonl", {**msg, "received_at": iso_now()})
             return
-        if mtype == "ticker":
-            action = str(msg.get("action", "validate"))
-            val = str(msg.get("value", msg.get("ticker", "")))
-            res = await self._run_blocking(self.service.ticker_request, val, action)
+        if mtype in ("ticker", "registry_select"):
+            action = str(msg.get("action", "select" if mtype == "registry_select" else "validate"))
+            val = str(msg.get("value", msg.get("symbol", msg.get("ticker", ""))))
+            src = str(msg.get("source") or ("tqsdk_registry_dropdown" if mtype == "registry_select" or action == "select" else "user_command"))
+            res = await self._run_blocking(self.service.ticker_request, val, action, None, src)
             await ws.send(json.dumps({"type": "ticker_result", "wire_version": WIRE_VERSION, "result": res}, ensure_ascii=False))
             await self.broadcast_diff()
             return
@@ -229,24 +234,60 @@ class EngineHub:
             self.clients.pop(ws, None)
 
     async def background_loop(self, run_scheduler: bool = True) -> None:
+        last_sched = 0.0
         while True:
             try:
-                if run_scheduler:
+                now = __import__("time").monotonic()
+                if run_scheduler and (now - last_sched >= 30.0):
+                    last_sched = now
                     await self._run_blocking(self.scheduler.run_due)
                     await self._run_blocking(self.scheduler.process_ad_hoc_queue)
+                # Diff check every 1 s so committed state pushes to desktop within the 1 s push budget.
                 await self.broadcast_diff()
             except Exception as exc:
                 from .util import append_jsonl
                 append_jsonl(self.service.state_dir / "server_errors.jsonl", {"at": iso_now(), "error": str(exc)[:300]})
-            await asyncio.sleep(30.0)
+            await asyncio.sleep(1.0)
+
+    async def warmup_loop(self) -> None:
+        import os
+        from datetime import datetime
+        from .util import TZ_SHANGHAI
+        if not (os.environ.get("TQ_AUTH_USER") and os.environ.get("TQ_AUTH_PASSWORD")):
+            return
+        if self.service.state.get("products"):
+            return
+        try:
+            td = self.service.router.latest_completed_trade_date(datetime.now(TZ_SHANGHAI), self.service.calendar)
+            from datetime import datetime as _dt
+            as_of = _dt.fromisoformat(f"{td.isoformat()}T23:15:00+08:00")
+            res = await self._run_blocking(self.service.run_baseline, as_of, "eod")
+            await self.broadcast_diff()
+            allowed = False
+            try:
+                self.service.assert_expansion_allowed()
+                allowed = True
+            except Exception:
+                allowed = False
+            if res.get("ok") and allowed:
+                rest = [p for p in self.service.effective_watchlist() if p != "SC"]
+                if rest:
+                    await self._run_blocking(self.service.run_watchlist, rest, "eod", as_of, True)
+                    await self.broadcast_diff()
+        except Exception as exc:
+            from .util import append_jsonl
+            append_jsonl(self.service.state_dir / "warmup_errors.jsonl", {"at": iso_now(), "error": str(exc)[:240]})
 
 
 async def run_server(host: str = "127.0.0.1", port: int = 8765, run_scheduler: bool = True, service: VolTerminalService | None = None) -> None:
     hub = EngineHub(service)
-    async with serve(hub.ws_handler, host, port, max_size=8 * 1024 * 1024, ping_interval=20, ping_timeout=20):
+    async with serve(hub.ws_handler, host, port, max_size=16 * 1024 * 1024, ping_interval=20, ping_timeout=20):
         task = asyncio.create_task(hub.background_loop(run_scheduler))
+        wtask = asyncio.create_task(hub.warmup_loop()) if run_scheduler else None
         print(f"cnvol WebSocket engine listening on ws://{host}:{port} (scheduler={run_scheduler})", flush=True)
         try:
             await asyncio.Future()
         finally:
             task.cancel()
+            if wtask is not None:
+                wtask.cancel()

@@ -1,0 +1,133 @@
+{
+  "parent_pid": 23600,
+  "structures": [
+    {
+      "name": "LV SC VANILLA",
+      "product": "SC",
+      "underlying": "SC",
+      "type": "vanilla",
+      "pv": 41.81110275514406,
+      "pv_per_unit": 41.81110275514406,
+      "entry_pv": 41.81110275514406,
+      "entry_date": "2026-06-01T23:15:00+08:00",
+      "live_vs_entry_pnl": 0.0,
+      "delta": 0.4745193121653233,
+      "gamma": 0.003638117203664325,
+      "vega": 2.800192879742369e-05,
+      "theta": 2.7317018874764713e-07,
+      "rho": 2.1504371707340593e-05,
+      "pricelib_native_greeks": {
+        "pv": 41.81110275514406,
+        "delta": 0.4745193121653233,
+        "gamma": 0.003638117203664325,
+        "vega": 0.002800192879742369,
+        "theta": 2.7317018874764713e-07,
+        "rho": 0.002150437170734059
+      },
+      "reconciliation_abs_diff": 0.0,
+      "barrier_proximity_knockin_pct": 0.2,
+      "barrier_proximity_knockout_pct": 0.03000000000000004,
+      "next_autocall": "2026-09-01",
+      "autocall_countdown_days": 92,
+      "autocall_probability": null,
+      "autocall_probability_se": null,
+      "autocall_mc_diagnostics": null,
+      "calendar_spread_exposure": {
+        "proxy_type": "spread_z_sensitivity_proxy",
+        "pair": null,
+        "pair_z_ref": null,
+        "proxy_value": null
+      },
+      "mode": "local_vol",
+      "engine": "default",
+      "engine_badge": "LocalVolSurface",
+      "pricelib_version": "1.1.1",
+      "local_vol_diagnostics": {
+        "negative_or_small_denominator_points": 0,
+        "nonpositive_variance_rate_points": 0,
+        "clipped_to_vol_range": [
+          0.02,
+          2.5
+        ],
+        "formula": "Own finite-difference Dupire on blended total variance",
+        "execution": "serial_block"
+      },
+      "spot_used": 570.0,
+      "carry_q": 0.020000000000001152,
+      "atm_vol_used": 0.3005170833326637,
+      "compute_ms": 3183.1901380001,
+      "worker_pid": 23608
+    },
+    {
+      "name": "LV SC SNOWBALL",
+      "product": "SC",
+      "underlying": "SC",
+      "type": "snowball",
+      "pv": 1003100.8389816748,
+      "pv_per_unit": 571.7674782195546,
+      "entry_pv": 1003100.8389816748,
+      "entry_date": "2026-06-01T23:15:00+08:00",
+      "live_vs_entry_pnl": 0.0,
+      "delta": 754.9067082573619,
+      "gamma": -43.582704796599245,
+      "vega": -0.11815380140711025,
+      "theta": 0.16737159831189788,
+      "rho": -0.07859152695374466,
+      "pricelib_native_greeks": {
+        "pv": 571.7674782195546,
+        "delta": 0.43029682370669625,
+        "gamma": -0.02484214173406157,
+        "vega": -0.006734766680205283,
+        "theta": 9.540181103778179e-05,
+        "rho": -0.0044797170363634455
+      },
+      "reconciliation_abs_diff": 0.0,
+      "barrier_proximity_knockin_pct": 0.21052631578947367,
+      "barrier_proximity_knockout_pct": 0.05263157894736842,
+      "next_autocall": "2026-09-01",
+      "autocall_countdown_days": 92,
+      "autocall_probability": 0.6368408203125,
+      "autocall_probability_se": 0.0035219053862133847,
+      "autocall_mc_diagnostics": {
+        "paths_used": 8192,
+        "path_blocks": 4,
+        "worker_pids": [],
+        "execution": "local_blocks",
+        "se_target": 0.015,
+        "se_converged": true,
+        "se_auto_bump_rounds": 0,
+        "max_paths_cap": 65536,
+        "antithetic_checked": true,
+        "se_pair_antithetic": 0.0035219053862133847,
+        "se_independent_reference": 0.005313356892016452,
+        "variance_reduction_ratio_vs_independent": 2.2760542348686785
+      },
+      "calendar_spread_exposure": {
+        "proxy_type": "spread_z_sensitivity_proxy",
+        "pair": null,
+        "pair_z_ref": null,
+        "proxy_value": null
+      },
+      "mode": "local_vol",
+      "engine": "default",
+      "engine_badge": "LocalVolSurface",
+      "pricelib_version": "1.1.1",
+      "local_vol_diagnostics": {
+        "negative_or_small_denominator_points": 0,
+        "nonpositive_variance_rate_points": 0,
+        "clipped_to_vol_range": [
+          0.02,
+          2.5
+        ],
+        "formula": "Own finite-difference Dupire on blended total variance",
+        "execution": "serial_block"
+      },
+      "spot_used": 570.0,
+      "carry_q": 0.020000000000001152,
+      "atm_vol_used": 0.3005170833326637,
+      "compute_ms": 3942.3484790004295,
+      "worker_pid": 23611
+    }
+  ],
+  "all_no_error": true
+}

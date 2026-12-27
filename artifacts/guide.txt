@@ -1,0 +1,175 @@
+Start with Data Health and confirm the TqSdk feed and colour convention before reading numbers
+
+Open Vol Surface and check model, expiry, ATM IV and stale cycles
+
+Compare own IV with official IV where present and inspect settlement flags on last-price rows
+
+Read VRP Panel together with realised volatility vintage and TqSdk own-history sample size
+
+Read Skew Term to locate call wing versus put wing richness
+
+Open Spread Desk and confirm at least sixty past observations before using stretch flags
+
+Review Greeks and scenario shocks; higher-order fields stay experimental regardless of convergence
+
+Review Structures BSM approximation badge and barrier distances; autocall probability carries standard error
+
+Use the product dropdown to select any TqSdk listed domestic futures ticker; unverified lifecycles save selection and fail closed
+
+Use Candidates as research prompts only and escalate before any trade action
+
+Confirm colour convention from settings before reading PnL
+
+Open Data Health and check source and vintage for each product
+
+Check Vol Surface model badges and seam before reading wings
+
+Compare one ATM IV with exchange series IV
+
+Open Guide glossary for any unfamiliar abbreviation
+
+Replay one saved snapshot with the CLI
+
+Compare Greeks bump results with scenario shocks
+
+Inspect Spread Desk history count before using stretch flags
+
+Price one structure in free mode and explain BSM approximation
+
+Shadow-review one candidate trade with a senior without acting
+
+Expiry: Expiry
+
+Tenor Days: Tenor Days
+
+ATM IV: ATM IV
+
+Skew: Skew
+
+Strikes: Strikes
+
+Model: Model
+
+Stale Cycles: Stale Cycles
+
+Fit Ms: Fit Ms
+
+ATM 30D: ATM 30D
+
+ATM 60D: ATM 60D
+
+ATM 90D: ATM 90D
+
+RV 30D: RV 30D
+
+VRP 30D: VRP 30D
+
+Own Z: Own Z
+
+Peer Z: Peer Z
+
+RR 25D: RR 25D
+
+RR Z: RR Z
+
+Term Slope: Term Slope
+
+Term Label: Term Label
+
+Curve Spark: Curve Spark
+
+Near Leg: Near Leg
+
+Far Leg: Far Leg
+
+Spread: Spread
+
+Change D: Change D
+
+Z 20D: Z 20D
+
+Stretch: Stretch
+
+Curve Shape: Curve Shape
+
+Price Basis: Price Basis
+
+Net Delta: Net Delta
+
+Net Gamma: Net Gamma
+
+Vega 1PCT: Vega 1PCT
+
+Theta Day: Theta Day
+
+Rho 1PCT: Rho 1PCT
+
+Scenario: Scenario
+
+Shock PnL: Shock PnL
+
+Cross Check: Cross Check
+
+PV: PV
+
+Live PnL: Live PnL
+
+Barrier Dist: Barrier Dist
+
+Next Autocall: Next Autocall
+
+Days Left: Days Left
+
+Call Prob: Call Prob
+
+Mode: Mode
+
+Preset: Preset
+
+Product: Product
+
+Score Z: Score Z
+
+Rich Wing: Rich Wing
+
+Expression: Expression
+
+State: State
+
+Health: Health
+
+Source: Source
+
+Vintage: Vintage
+
+Age Min: Age Min
+
+Rejects: Rejects
+
+Cycle Ms: Cycle Ms
+
+SABR: Stochastic alpha beta rho four-parameter smile model
+
+SVI: Stochastic volatility inspired five-parameter smile model
+
+ATM: At the money option level
+
+IV: Implied volatility
+
+RV: Realised volatility
+
+VRP: Volatility risk premium ratio IV over RV minus one
+
+SABR Max Days: Tenor boundary in days below which SABR is forced
+
+Model Badge: Model fitted on the expiry slice
+
+Seam Tenor: Boundary location where SABR blends into SVI
+
+Structure: Structure
+
+intern_may_act
+
+observe_and_report_only
+
+triggers

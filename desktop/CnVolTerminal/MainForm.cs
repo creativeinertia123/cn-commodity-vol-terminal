@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,26 +17,23 @@ public sealed class MainForm : Form
     private readonly HashSet<string> _dirtyPanels = new();
     private JsonNode _view = new JsonObject();
     private long _seq;
-    private long _lastPushTimestamp;
     private int _pumpQueued;
     private int _cacheSaving;
     private DateTime _lastCacheWrite = DateTime.MinValue;
     private DateTime _lastTelemetrySent = DateTime.MinValue;
     private long _coldStartMs;
+    private double _lastPushMs;
+    private string _connText = "Offline";
+    private string _noticeText = "Awaiting TqSdk data";
 
     private readonly TextBox _commandBox;
     private readonly ComboBox _productBox;
-    private readonly Label _colourLabel;
+    private readonly Label _connLabel;
+    private readonly Label _statusLabel;
     private readonly TabControl _tabs;
-    private readonly StatusStrip _status;
-    private readonly ToolStripStatusLabel _connStatus;
-    private readonly ToolStripStatusLabel _vintageStatus;
-    private readonly ToolStripStatusLabel _latencyStatus;
-    private readonly ToolStripStatusLabel _paintStatus;
     private readonly Dictionary<string, DeskPanelView> _panels = new();
     private readonly Dictionary<string, TabPage> _tabPages = new();
     private readonly Dictionary<DeskPanelView, (TabPage Page, Form? Float)> _dockMap = new();
-    private readonly Dictionary<string, string> _panelIds = new();
     private string _selectedProduct = "SC";
     private string _selectedPanel = "vol";
     private readonly System.Windows.Forms.Timer _statusTimer;
@@ -52,12 +48,14 @@ public sealed class MainForm : Form
         Directory.CreateDirectory(_cacheDir);
         _cacheFile = Path.Combine(_cacheDir, "view_cache.json");
 
-        Text = "Commodity Vol Terminal";
-        BackColor = Color.FromArgb(10, 13, 16);
-        ForeColor = Color.Gainsboro;
-        Width = 1580;
-        Height = 920;
-        MinimumSize = new Size(1100, 700);
+        Text = "RB Vol Terminal";
+        Icon = AppIcon.Load();
+        BackColor = UiTokens.Canvas;
+        ForeColor = UiTokens.Ink;
+        Font = UiTokens.Body;
+        Width = 1500;
+        Height = 880;
+        MinimumSize = new Size(1080, 660);
         KeyPreview = true;
         StartPosition = FormStartPosition.CenterScreen;
 
@@ -65,7 +63,46 @@ public sealed class MainForm : Form
         var (initialView, loadMs) = LoadInitialView();
         lock (_viewLock) { _view = initialView; _seq = ReadSeq(initialView); }
 
-        _tabs = new TabControl { Dock = DockStyle.Fill, Appearance = TabAppearance.FlatButtons, Font = new Font("Consolas", 10f, FontStyle.Bold) };
+        // Single-row control bar: dropdown for all TqSdk tickers, command box, one level-1 status text.
+        var topBar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 46, ColumnCount = 4, BackColor = UiTokens.Toolbar, Padding = new Padding(10, 6, 10, 6) };
+        topBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
+        topBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 340));
+        topBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+
+        _socket = new TerminalSocket(_settings.EngineUrl);
+        _socket.MessageReceived += OnSocketMessage;
+        _socket.ConnectionChanged += OnConnectionChanged;
+
+        _productBox = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body };
+        RefreshProductList();
+        _productBox.SelectedItem = _selectedProduct;
+        // Only user-committed selections persist watchlist_user.confirmed; programmatic refreshes never do.
+        _productBox.SelectionChangeCommitted += (_, _) =>
+        {
+            if (_productBox.SelectedItem is not string p) return;
+            _selectedProduct = p;
+            RefreshCurrentPanel(true);
+            _ = _socket.SendAsync(JsonSerializer.Serialize(new { type = "registry_select", symbol = p, value = p, action = "select", source = "tqsdk_registry_dropdown" }));
+        };
+
+        _commandBox = new TextBox { Dock = DockStyle.Fill, Height = 30, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body, BorderStyle = BorderStyle.FixedSingle };
+        _commandBox.KeyDown += OnCommandKeyDown;
+        _commandBox.PlaceholderText = "Command or ticker";
+
+        _connLabel = new Label { Text = _connText, AutoSize = false, Dock = DockStyle.Left, Width = 82, Font = UiTokens.Body, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft };
+        _statusLabel = new Label { Text = _noticeText, AutoSize = false, Dock = DockStyle.Fill, Font = UiTokens.Body, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft };
+
+        var rightStatus = new Panel { Dock = DockStyle.Fill, BackColor = UiTokens.Toolbar, Margin = new Padding(0) };
+        rightStatus.Controls.Add(_statusLabel);
+        rightStatus.Controls.Add(_connLabel);
+
+        topBar.Controls.Add(_productBox, 0, 0);
+        topBar.Controls.Add(_commandBox, 1, 0);
+        topBar.Controls.Add(rightStatus, 2, 0);
+
+        _tabs = new TabControl { Dock = DockStyle.Fill, Font = UiTokens.Body, Appearance = TabAppearance.Normal, DrawMode = TabDrawMode.OwnerDrawFixed };
+        _tabs.ItemSize = new Size(112, 32);
+        _tabs.DrawItem += OnDrawTab;
         var panelSpecs = guideRoot["panels"] as JsonArray ?? new JsonArray();
         int order = 0;
         foreach (var ps in panelSpecs)
@@ -75,10 +112,9 @@ public sealed class MainForm : Form
             var title = ps["title"]?.ToString() ?? id;
             var headers = (ps["labels"] as JsonArray)?.Select(x => x?.ToString() ?? "").ToArray() ?? Array.Empty<string>();
             if (id == "greeks") headers = headers.Take(5).ToArray();
-            var tab = new TabPage(title) { BackColor = Color.FromArgb(12, 16, 20), ForeColor = Color.Gainsboro };
+            var tab = new TabPage(title) { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
             _tabs.TabPages.Add(tab);
             _tabPages[id] = tab;
-            _panelIds[id] = title;
             _panels[id] = new DeskPanelView(id, title, headers);
             _panels[id].DetachRequested += OnDetach;
             _panels[id].DismissRequested += OnDismiss;
@@ -86,48 +122,19 @@ public sealed class MainForm : Form
             tab.Controls.Add(_panels[id]);
             order++;
         }
-        // Candidate and health views display cross-product tables from root view.
-        var guideTab = new TabPage("Guide") { BackColor = Color.FromArgb(12, 16, 20), ForeColor = Color.Gainsboro };
-        var guideBox = new RichTextBox
-        {
-            Dock = DockStyle.Fill, ReadOnly = true, BackColor = Color.FromArgb(12, 16, 20), ForeColor = Color.FromArgb(225, 232, 238),
-            Font = new Font("Consolas", 10f), BorderStyle = BorderStyle.None, Text = LoadGuideText()
-        };
-        guideTab.Controls.Add(guideBox);
+        // Desk Guide: sole level-1 heading plus flat level-1 Calibri text (no subheadings, top notes or footnotes).
+        var guideTab = new TabPage("Desk Guide") { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
+        var guideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(16, 12, 16, 12) };
+        guideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        guideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        guideLayout.Controls.Add(new Label { Text = "Desk Guide", Dock = DockStyle.Fill, Font = UiTokens.Heading, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
+        guideLayout.Controls.Add(new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body, BorderStyle = BorderStyle.FixedSingle, Text = LoadGuideText() }, 0, 1);
+        guideTab.Controls.Add(guideLayout);
         _tabs.TabPages.Add(guideTab);
         _tabPages["guide"] = guideTab;
 
-        _commandBox = new TextBox
-        {
-            Dock = DockStyle.Top, Height = 30, BackColor = Color.FromArgb(24, 32, 40), ForeColor = Color.FromArgb(255, 210, 110),
-            Font = new Font("Consolas", 11f), BorderStyle = BorderStyle.FixedSingle
-        };
-        _commandBox.KeyDown += OnCommandKeyDown;
-        _productBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 90, BackColor = Color.FromArgb(24, 32, 40), ForeColor = Color.Gainsboro, Font = new Font("Consolas", 10f) };
-        RefreshProductList();
-        _productBox.SelectedItem = _selectedProduct;
-        _productBox.SelectedIndexChanged += (_, _) =>
-        {
-            if (_productBox.SelectedItem is string p && p != _selectedProduct) { _selectedProduct = p; RefreshCurrentPanel(true); }
-        };
-        _colourLabel = new Label { Text = _settings.ColourConvention, AutoSize = true, ForeColor = Color.FromArgb(255, 190, 70), Font = new Font("Consolas", 10f), Padding = new Padding(10, 6, 4, 0) };
-        var strip = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.FromArgb(20, 28, 36) };
-        strip.Controls.Add(_colourLabel);
-        strip.Controls.Add(_productBox);
-        var topPanel = new Panel { Dock = DockStyle.Top, Height = 60, BackColor = Color.FromArgb(12, 16, 20) };
-        topPanel.Controls.Add(strip);
-        topPanel.Controls.Add(_commandBox);
-
-        _status = new StatusStrip { BackColor = Color.FromArgb(24, 32, 40), ForeColor = Color.Gainsboro, Dock = DockStyle.Bottom };
-        _connStatus = new ToolStripStatusLabel("Offline");
-        _vintageStatus = new ToolStripStatusLabel("Vintage Pending");
-        _latencyStatus = new ToolStripStatusLabel("Push Pending");
-        _paintStatus = new ToolStripStatusLabel("Paint 0ms");
-        _status.Items.AddRange(new ToolStripItem[] { _connStatus, _vintageStatus, _latencyStatus, _paintStatus });
-
         Controls.Add(_tabs);
-        Controls.Add(topPanel);
-        Controls.Add(_status);
+        Controls.Add(topBar);
         _tabs.SelectedIndexChanged += (_, _) =>
         {
             var id = _tabPages.FirstOrDefault(kv => kv.Value == _tabs.SelectedTab).Key;
@@ -138,9 +145,6 @@ public sealed class MainForm : Form
             }
         };
 
-        _socket = new TerminalSocket(_settings.EngineUrl);
-        _socket.MessageReceived += OnSocketMessage;
-        _socket.ConnectionChanged += OnConnectionChanged;
 
         _coalesceTimer = new System.Windows.Forms.Timer { Interval = 16 };
         _coalesceTimer.Tick += (_, _) => DrainDirtyPanels();
@@ -153,19 +157,37 @@ public sealed class MainForm : Form
         Shown += (_, _) =>
         {
             _coldStartMs = Program.ColdStopwatch.ElapsedMilliseconds;
-            _paintTracker.Record(0);
-            WriteTelemetry(initialLoadMs: loadMs);
+            WriteTelemetry(loadMs);
             _ = _engineManager.TryStartLocalEngineIfNeededAsync();
             _socket.Start();
             _commandBox.Focus();
             if (Environment.GetEnvironmentVariable("CNVOL_SMOKE_EXIT") == "1")
             {
-                var smokeTimer = new System.Windows.Forms.Timer { Interval = 3000 };
-                smokeTimer.Tick += (_, _) => { smokeTimer.Stop(); WriteTelemetry(initialLoadMs: 0); Close(); };
+                int secs = 4;
+                if (int.TryParse(Environment.GetEnvironmentVariable("CNVOL_SMOKE_SECONDS"), out var s)) secs = Math.Clamp(s, 2, 20);
+                var smokeTimer = new System.Windows.Forms.Timer { Interval = secs * 1000 };
+                smokeTimer.Tick += (_, _) =>
+                {
+                    smokeTimer.Stop();
+                    UpdateStatusBar();
+                    WriteTelemetry(0);
+                    Close();
+                };
                 smokeTimer.Start();
             }
         };
         FormClosing += (_, _) => _engineManager.Dispose();
+    }
+
+    private void OnDrawTab(object? sender, DrawItemEventArgs e)
+    {
+        var text = _tabs.TabPages[e.Index].Text;
+        var selected = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+        using var brush = new SolidBrush(selected ? UiTokens.Surface : UiTokens.Toolbar);
+        e.Graphics.FillRectangle(brush, e.Bounds);
+        using var textBrush = new SolidBrush(UiTokens.Ink);
+        using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        e.Graphics.DrawString(text, UiTokens.Body, textBrush, e.Bounds, sf);
     }
 
     private JsonNode LoadGuideRoot()
@@ -177,7 +199,7 @@ public sealed class MainForm : Form
     private string LoadGuideText()
     {
         var p = Path.Combine(AppContext.BaseDirectory, "guide.txt");
-        return File.Exists(p) ? File.ReadAllText(p) : "Guide file missing";
+        return File.Exists(p) ? File.ReadAllText(p) : "Guide content unavailable";
     }
 
     private static long ReadSeq(JsonNode view)
@@ -188,6 +210,7 @@ public sealed class MainForm : Form
     private (JsonNode View, double LoadMs) LoadInitialView()
     {
         var sw = Stopwatch.StartNew();
+        // Client's own previous WebSocket view cache only, never a dumped vendor data file.
         foreach (var path in new[] { _cacheFile, Path.Combine(AppContext.BaseDirectory, "initial_state.json") })
         {
             try
@@ -204,10 +227,10 @@ public sealed class MainForm : Form
     private void OnConnectionChanged(bool connected)
     {
         if (connected)
-            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.0.0\",\"panels\":[\"vol\",\"vrp\",\"skew\",\"spread\",\"greeks\",\"structures\",\"candidates\",\"health\"]}");
+            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.1.0\",\"panels\":[\"vol\",\"vrp\",\"skew\",\"spread\",\"greeks\",\"structures\",\"candidates\",\"health\"]}");
         try
         {
-            if (IsHandleCreated) BeginInvoke(() => { _connStatus.Text = connected ? "Linked" : "Offline"; });
+            if (IsHandleCreated) BeginInvoke(() => { _connText = connected ? "Linked" : "Offline"; _connLabel.Text = _connText; });
         }
         catch { }
     }
@@ -229,9 +252,8 @@ public sealed class MainForm : Form
                     _seq = res.Seq;
                     foreach (var d in res.Dirty) _dirtyPanels.Add(d);
                 }
-                _lastPushTimestamp = Stopwatch.GetTimestamp();
                 sw.Stop();
-                _latencyStatus.Tag = sw.ElapsedMilliseconds;
+                _lastPushMs = sw.Elapsed.TotalMilliseconds;
                 if (res.NeedsResync)
                     _ = _socket.SendAsync("{\"type\":\"hello\"}");
                 ScheduleCacheWrite();
@@ -242,8 +264,9 @@ public sealed class MainForm : Form
             }
             else if (type == "ticker_result" && msg?["result"] is JsonObject result)
             {
-                var code = (result["reason_code"]?.ToString() ?? result["status"]?.ToString() ?? "Done").Replace('_', ' ');
-                BeginInvoke(() => { _vintageStatus.Text = code.Length > 28 ? code[..28] : code; RefreshProductList(); });
+                var msgText = result["message"]?.ToString();
+                var code = (msgText ?? result["reason_code"]?.ToString() ?? result["status"]?.ToString() ?? "Done").Replace('_', ' ');
+                BeginInvoke(() => { _noticeText = code; _statusLabel.Text = code; });
             }
             else if (type == "drilldown" && msg?["rows"] is JsonArray rows)
             {
@@ -251,7 +274,7 @@ public sealed class MainForm : Form
             }
             else if (type == "command_ack" && msg?["result"]?["next_session_open"] is not null)
             {
-                BeginInvoke(() => _vintageStatus.Text = "Queued session");
+                BeginInvoke(() => { _noticeText = "Queued to next session"; _statusLabel.Text = _noticeText; });
             }
         }
         catch { }
@@ -259,7 +282,7 @@ public sealed class MainForm : Form
 
     private void DrainDirtyPanels()
     {
-        if (Interlocked.Exchange(ref _pumpQueued, 0) == 1) { }
+        Interlocked.Exchange(ref _pumpQueued, 0);
         List<string> dirty;
         lock (_viewLock)
         {
@@ -267,12 +290,11 @@ public sealed class MainForm : Form
             dirty = _dirtyPanels.ToList();
             _dirtyPanels.Clear();
         }
-        var sw = Stopwatch.StartNew();
-        // Only dirty subscribed visible panels update on push; hidden dirty tabs update on open.
-        if (dirty.Contains("*") || dirty.Contains("global") || dirty.Contains(_selectedPanel))
+        if (dirty.Contains("*") || dirty.Contains(_selectedPanel) || (dirty.Contains("global") && _selectedPanel is "health" or "candidates"))
             RefreshCurrentPanel(false);
-        sw.Stop();
-        _latencyStatus.Tag = sw.Elapsed.TotalMilliseconds;
+        if (dirty.Contains("global") || dirty.Contains("*"))
+            RefreshProductList();
+        UpdateStatusBar();
     }
 
     private void ScheduleCacheWrite()
@@ -308,36 +330,47 @@ public sealed class MainForm : Form
     private void RefreshProductList()
     {
         List<string> codes;
-        lock (_viewLock) codes = _view["products"] is JsonObject p ? p.Select(kv => kv.Key).OrderBy(x => x).ToList() : new List<string> { "SC" };
-        if (!codes.Contains("SC")) codes.Insert(0, "SC");
-        if (!_selectedProduct.Equals(_productBox.SelectedItem as string) || _productBox.Items.Count != codes.Count)
+        lock (_viewLock)
         {
-            var current = _selectedProduct;
+            if (_view["registry_options"] is JsonArray reg && reg.Count > 0)
+                codes = reg.Select(x => x?["symbol"]?.ToString() ?? "").Where(s => s.Length > 0).OrderBy(s => s).ToList();
+            else
+                codes = _view["products"] is JsonObject p ? p.Select(kv => kv.Key).OrderBy(x => x).ToList() : new List<string> { "SC" };
+        }
+        if (!codes.Contains("SC")) codes.Insert(0, "SC");
+        var currentSelection = _productBox.SelectedItem as string;
+        if (_productBox.Items.Count != codes.Count || currentSelection is null || !codes.Contains(currentSelection) && !_productBox.Focused)
+        {
+            bool desiredInCodes = codes.Contains(_selectedProduct);
             _productBox.BeginUpdate();
             _productBox.Items.Clear();
             foreach (var c in codes) _productBox.Items.Add(c);
             _productBox.EndUpdate();
-            _productBox.SelectedItem = codes.Contains(current) ? current : codes[0];
-            _selectedProduct = _productBox.SelectedItem as string ?? "SC";
+            _productBox.SelectedItem = desiredInCodes ? _selectedProduct : codes[0];
         }
     }
 
     private void UpdateStatusBar()
     {
         string vintage = "";
+        string health = "";
+        string relGate = "Release pending human review";
         lock (_viewLock)
         {
             var metaAsOf = _view["products"]?[_selectedProduct]?["meta"]?["as_of"];
-            if (metaAsOf is not null)
-                vintage = metaAsOf.ToString().Replace('-', ' ').Replace('T', ' ');
+            if (metaAsOf is not null) vintage = metaAsOf.ToString()[..Math.Min(10, metaAsOf.ToString().Length)];
+            health = _view["products"]?[_selectedProduct]?["health"]?["status"]?.ToString() ?? "";
+            if (_view["release_review"]?["release_approved_aggregate"]?.GetValue<bool>() == true)
+                relGate = "Release approved";
         }
-        _vintageStatus.Text = vintage.Length > 19 ? vintage[..19] : (vintage.Length > 0 ? vintage : "Vintage Pending");
-        var p95 = Math.Max(_panels.Values.Where(v => !v.IsDisposed && v.Visible).Select(v => v.PaintP95()).DefaultIfEmpty(0).Max(), _paintTracker.P95());
-        _paintStatus.Text = $"Paint {p95:0}ms";
+        var p95 = Math.Max(_panels.Values.Where(v => !v.IsDisposed).Select(v => v.PaintP95()).DefaultIfEmpty(0).Max(), _paintTracker.P95());
+        _paintTracker.Record(p95);
+        string status = string.Join(", ", new[] { $"{_selectedProduct} {health}".Trim(), vintage, $"push {_lastPushMs:0} ms", $"paint {p95:0} ms", relGate }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        _statusLabel.Text = string.IsNullOrEmpty(_noticeText) || _noticeText == "Awaiting TqSdk data" ? status : _noticeText;
         if ((DateTime.UtcNow - _lastTelemetrySent).TotalSeconds >= 30)
         {
             _lastTelemetrySent = DateTime.UtcNow;
-            var payload = JsonSerializer.Serialize(new { type = "telemetry", cold_start_ms = _coldStartMs, panel_paint_p95_ms = p95, push_update_ms = _latencyStatus.Tag is double d ? d : 0 });
+            var payload = JsonSerializer.Serialize(new { type = "telemetry", cold_start_ms = _coldStartMs, panel_paint_p95_ms = p95, push_update_ms = _lastPushMs });
             _ = _socket.SendAsync(payload);
         }
     }
@@ -346,7 +379,13 @@ public sealed class MainForm : Form
     {
         try
         {
-            File.WriteAllText(Path.Combine(_cacheDir, "telemetry.json"), JsonSerializer.Serialize(new { cold_start_ms = _coldStartMs, initial_load_ms = initialLoadMs, colour_convention = _settings.ColourConvention }));
+            var p95 = Math.Max(_panels.Values.Where(v => !v.IsDisposed).Select(v => v.PaintP95()).DefaultIfEmpty(0).Max(), _paintTracker.P95());
+            File.WriteAllText(Path.Combine(_cacheDir, "telemetry.json"), JsonSerializer.Serialize(new
+            {
+                cold_start_ms = _coldStartMs, initial_load_ms = initialLoadMs, panel_paint_p95_ms = p95,
+                paint_budget_ms = 16, cold_start_budget_ms = 2000, colour_convention = _settings.ColourConvention,
+                font_family = "Calibri"
+            }));
         }
         catch { }
     }
@@ -356,10 +395,7 @@ public sealed class MainForm : Form
         if (e.KeyCode == Keys.Enter)
         {
             e.SuppressKeyPress = true;
-            var sw = Stopwatch.StartNew();
             ExecuteCommand(_commandBox.Text);
-            sw.Stop();
-            _latencyStatus.Text = $"Cmd {sw.ElapsedMilliseconds}ms";
         }
     }
 
@@ -381,14 +417,14 @@ public sealed class MainForm : Form
     private void SwitchProduct(string product)
     {
         List<string> codes;
-        lock (_viewLock) codes = _view["products"] is JsonObject p ? p.Select(kv => kv.Key).ToList() : new List<string>();
-        if (codes.Contains(product)) { _selectedProduct = product; RefreshProductList(); RefreshCurrentPanel(true); }
+        lock (_viewLock) codes = _view["registry_options"] is JsonArray reg ? reg.Select(x => x?["symbol"]?.ToString() ?? "").ToList() : new List<string>();
+        if (codes.Contains(product) || product == "SC") { _selectedProduct = product; RefreshProductList(); RefreshCurrentPanel(true); }
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         if (keyData == (Keys.Control | Keys.K)) { _commandBox.Focus(); return true; }
-        if (keyData == (Keys.Control | Keys.C)) { CopyActive(false); return true; }
+        if (keyData == (Keys.Control | Keys.C)) { CopyActive(); return true; }
         if (keyData == (Keys.Control | Keys.S)) { SaveCsv(); return true; }
         if (keyData == Keys.F5) { _ = _socket.SendAsync("{\"type\":\"command\",\"value\":\"RUN\"}"); return true; }
         if (keyData >= Keys.F1 && keyData <= Keys.F9)
@@ -400,25 +436,7 @@ public sealed class MainForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
-    private BufferedGrid? ActiveGridControl()
-    {
-        if (_panels.TryGetValue(_selectedPanel, out var pv))
-        {
-            var active = pv.Controls.OfType<TableLayoutPanel>().SelectMany(t => t.Controls.OfType<Panel>()).SelectMany(p => p.Controls.OfType<BufferedGrid>()).FirstOrDefault();
-            return active ?? pv.Controls.OfType<TableLayoutPanel>().FirstOrDefault()?.Controls.OfType<BufferedGrid>().FirstOrDefault();
-        }
-        return FindGridRecursive(_panels.Values.FirstOrDefault(p => p.Visible));
-    }
-
-    private static BufferedGrid? FindGridRecursive(Control? root)
-    {
-        if (root is null) return null;
-        if (root is BufferedGrid bg) return bg;
-        foreach (Control c in root.Controls) { var g = FindGridRecursive(c); if (g is not null) return g; }
-        return null;
-    }
-
-    private void CopyActive(bool csv)
+    private void CopyActive()
     {
         var table = _panels.TryGetValue(_selectedPanel, out var p) ? p.ActiveTable() : (Array.Empty<string>(), new List<string[]>());
         var text = ExportRules.ToRangePaste(table.Item1, table.Item2);
@@ -439,7 +457,7 @@ public sealed class MainForm : Form
         if (entry.Float is null)
         {
             entry.Page.Controls.Remove(view);
-            var f = new FloatForm { Text = view.GetType().Name, Width = 1100, Height = 700, BackColor = BackColor, StartPosition = FormStartPosition.Manual, Location = new Point(Location.X + 80, Location.Y + 80) };
+            var f = new FloatForm(view) { Text = "Panel", Width = 1080, Height = 680, StartPosition = FormStartPosition.Manual, Location = new Point(Location.X + 80, Location.Y + 80) };
             view.Dock = DockStyle.Fill;
             f.Controls.Add(view);
             _dockMap[view] = (entry.Page, f);
@@ -448,7 +466,6 @@ public sealed class MainForm : Form
                 if (f.Controls.Contains(view)) f.Controls.Remove(view);
                 entry.Page.Controls.Add(view);
                 _dockMap[view] = (entry.Page, null);
-                f.Dispose();
             };
             f.Show(this);
         }
@@ -460,7 +477,6 @@ public sealed class MainForm : Form
 
     private void OnDismiss(string composite, string product)
     {
-        // composite is product|preset label; server key format is product:preset
         var parts = composite.Split('|');
         var preset = parts.Length > 1 ? parts[1].Replace(' ', '_').ToLowerInvariant() : "";
         var key = $"{product}:{preset}";
@@ -476,7 +492,7 @@ public sealed class MainForm : Form
 
     private void ShowDrilldown(string product, string expiry, JsonArray rows)
     {
-        var f = new Form { Text = "Expiry Ladder", Width = 950, Height = 520, BackColor = Color.FromArgb(12, 16, 20), StartPosition = FormStartPosition.CenterParent };
+        var f = new Form { Text = "Expiry Ladder", Icon = AppIcon.Load(), Width = 940, Height = 520, BackColor = UiTokens.Canvas, Font = UiTokens.Body, StartPosition = FormStartPosition.CenterParent };
         var grid = new BufferedGrid { Dock = DockStyle.Fill };
         grid.SetData(new[] { "Symbol", "Type", "Strike", "Price", "Delta", "Gamma", "Vega 1PCT" }, rows.Select(r => r is JsonArray a ? a.Select(x => x?.ToString() ?? "").ToArray() : Array.Empty<string>()).ToList());
         f.Controls.Add(grid);
@@ -485,6 +501,6 @@ public sealed class MainForm : Form
 
     private sealed class FloatForm : Form
     {
-        public FloatForm() { BackColor = Color.FromArgb(12, 16, 20); }
+        public FloatForm(DeskPanelView view) { BackColor = UiTokens.Canvas; Icon = AppIcon.Load(); Font = UiTokens.Body; Text = view.Text; }
     }
 }

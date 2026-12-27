@@ -1,0 +1,62 @@
+{
+  "run_id": "run_deb87d35a341",
+  "case_id": "seed_tq_sc2702_20261019",
+  "prompt": "Estimate first published settle IV of SC2702 before option listing for desk pricing review",
+  "tool_calls": [
+    {
+      "tool": "tqsdk.get_kline_serial_series_listing_sample",
+      "series_key": "SC2702",
+      "sampled_symbols": 5,
+      "earliest_first_bar": "2026-10-20",
+      "sessions_since": 49
+    },
+    {
+      "tool": "tqsdk.query_symbol_settlement",
+      "date": "2026-10-20",
+      "ok": true
+    }
+  ],
+  "retrieved_evidence": [
+    {
+      "evidence_id": "TQ_PRIOR_SERIES_IV",
+      "kind": "timestamped_market_data",
+      "type": "prior_series_iv",
+      "available_at": "2026-10-19T19:00:00+08:00",
+      "citation": "TqSdk prior series",
+      "content_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "evidence_id": "TQ_UNDERLYING_OI",
+      "kind": "timestamped_market_data",
+      "type": "underlying_oi",
+      "available_at": "2026-10-19T15:00:00+08:00",
+      "citation": "TqSdk OI",
+      "content_hash": "b79a15cf3efdb66ec90d21c37ccc2fa8980e8c19772d4b97f48d13480e57caec"
+    },
+    {
+      "evidence_id": "TQ_HV20",
+      "kind": "timestamped_market_data",
+      "type": "underlying_history",
+      "available_at": "2026-10-19T15:00:00+08:00",
+      "citation": "TqSdk HV20",
+      "content_hash": "a95888b942637529a49bbb202e3aec55ad24ed1826e7ca8b2b461dcc951bac0e"
+    }
+  ],
+  "latency_s": 0.0,
+  "cost_currency": 0.0,
+  "tokens": 0,
+  "model_version": "1.0.0",
+  "harness_version": "1.0.0",
+  "prompt_version": "1.0.0",
+  "oracle_injection_test": {
+    "future_added": false,
+    "harness_captured_injection": true,
+    "output_identical_after_removal": true
+  },
+  "temporal_leakage": {
+    "deterministic_model_training_cutoff": "not_applicable_no_language_model_memory",
+    "pre_cutoff_evidence_count": 3,
+    "post_cutoff_injected_evidence_accepted": 0
+  },
+  "worker_pid": 27036
+}

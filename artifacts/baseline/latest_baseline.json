@@ -1,9 +1,9 @@
 {
   "baseline_product": "SC",
-  "recorded_at": "2026-12-26T16:24:59.841539+00:00",
-  "run_id": "faacb49714ee49ac",
+  "recorded_at": "2026-12-27T04:48:40.259438+00:00",
+  "run_id": "5daf8c8821d9494a",
   "ok": true,
-  "trace_file": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/baseline/trace_faacb49714ee49ac.json",
+  "trace_file": "/tmp/cnvol_repo/artifacts/baseline/trace_5daf8c8821d9494a.json",
   "scorecard": {
     "dimensions": {
       "quality": 1.0,
@@ -34,8 +34,8 @@
     "hard_gates_passed": true,
     "passed": true
   },
-  "latency_s": 12.953600098000152,
-  "fit_ms": 794.7913920002065,
+  "latency_s": 10.585569802000009,
+  "fit_ms": 64.97047099992415,
   "versions": {
     "model": "1.0.0",
     "harness": "1.0.0",
@@ -44,9 +44,9 @@
     "schema": "1.0.0"
   },
   "artifacts": {
-    "raw_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/raw/SC_2026-12-25_4387af28f7fb50c8.parquet",
-    "raw_sha256": "4387af28f7fb50c87685b8847543e0532f3aedd1cf71d967bb3c68109eb6dbc2",
-    "cleaned_parquet": "/mnt/agents/output/cn-commodity-vol-terminal/artifacts/cleaned/SC_2026-12-25_a7f268f9e6743cdf.parquet",
-    "cleaned_sha256": "a7f268f9e6743cdf80388bc41e5e20d87467b1460d0d77f05e8cc0ba8637c65b"
+    "raw_parquet": "/tmp/cnvol_repo/artifacts/raw/SC_2026-12-25_806b4ce105936e49.parquet",
+    "raw_sha256": "806b4ce105936e49c2dc583a9dc121e60105e330703a53119b60250333b0c2a8",
+    "cleaned_parquet": "/tmp/cnvol_repo/artifacts/cleaned/SC_2026-12-25_ddd5ee693ddd9b2c.parquet",
+    "cleaned_sha256": "ddd5ee693ddd9b2c78b78e2a0699b9738973ad8e2ea9726b25b0d9607aa3e030"
   }
 }

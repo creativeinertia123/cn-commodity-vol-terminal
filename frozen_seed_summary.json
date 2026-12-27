@@ -1,0 +1,43 @@
+{
+  "case_id": "seed_tq_sc2702_20261019",
+  "series": "SC2702",
+  "option_symbol": "INE.sc2702C710",
+  "listing_date": "2026-10-20",
+  "as_of": "2026-10-19T19:30:00+08:00",
+  "predicted_iv_pct": 45.17074934862798,
+  "known_first_settle_iv_pct": 49.21326610066203,
+  "abs_error_vol_points": 4.042516752034054,
+  "interval_covered": true,
+  "score": 1.0,
+  "passed": true,
+  "harness_captured_future_injection": true,
+  "same_output_after_removal": true,
+  "label_kind": "tqsdk_official_first_settlement_price_converted_to_LR_iv",
+  "human_reviewer_label_status": "pending_human_label",
+  "immutable_records": [
+    {
+      "kind": "cases",
+      "path": "/tmp/cnvol_repo/cases/cases_1a7e7713fc9e84c837c9.json",
+      "sha256": "1a7e7713fc9e84c837c9467c5eae41ef0e1a5bba6d79094e8b200b05f7df3600",
+      "run_id": null
+    },
+    {
+      "kind": "runs",
+      "path": "/tmp/cnvol_repo/runs/runs_d82fae4e7c2d5e963144.json",
+      "sha256": "d82fae4e7c2d5e963144e1157929a83af7e9e1037ef5b87d087a19a58a25d13c",
+      "run_id": "run_b8998c06c0c7"
+    },
+    {
+      "kind": "results",
+      "path": "/tmp/cnvol_repo/results/results_6ce99c40fc7f1690e171.json",
+      "sha256": "6ce99c40fc7f1690e17101fc1b6c783cbe653741e63d81ada1ed18ba268c1ed0",
+      "run_id": "run_b8998c06c0c7"
+    },
+    {
+      "kind": "artifacts",
+      "path": "/tmp/cnvol_repo/artifacts/artifacts_c003f19fbf2090a3f888.json",
+      "sha256": "c003f19fbf2090a3f88807c650b4a930d58ef3c677b2ed7e292113ea21c7a314",
+      "run_id": "run_b8998c06c0c7"
+    }
+  ]
+}

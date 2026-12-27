@@ -1,0 +1,31 @@
+{
+  "artifact_id": "art_run_502d4dd83129",
+  "run_id": "run_502d4dd83129",
+  "citations": [
+    {
+      "evidence_id": "TQ_PRIOR_SERIES_IV",
+      "kind": "timestamped_market_data",
+      "type": "prior_series_iv",
+      "available_at": "2026-10-19T19:00:00+08:00",
+      "citation": "TqSdk prior series",
+      "content_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "evidence_id": "TQ_UNDERLYING_OI",
+      "kind": "timestamped_market_data",
+      "type": "underlying_oi",
+      "available_at": "2026-10-19T15:00:00+08:00",
+      "citation": "TqSdk OI",
+      "content_hash": "b79a15cf3efdb66ec90d21c37ccc2fa8980e8c19772d4b97f48d13480e57caec"
+    },
+    {
+      "evidence_id": "TQ_HV20",
+      "kind": "timestamped_market_data",
+      "type": "underlying_history",
+      "available_at": "2026-10-19T15:00:00+08:00",
+      "citation": "TqSdk HV20",
+      "content_hash": "a95888b942637529a49bbb202e3aec55ad24ed1826e7ca8b2b461dcc951bac0e"
+    }
+  ],
+  "label_sha256": "8c2e8f37f45a46584185e7cc7d2c080b25b0794a905009168a43f0b289d1c05d"
+}

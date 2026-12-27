@@ -1,16 +1,17 @@
 {
-  "guide_version": "1.0.0",
+  "guide_version": "1.1.0",
   "panel_spec_hash": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224",
   "title": "Desk Guide",
   "workflow": [
-    "Start with Data Health and confirm colour convention before reading numbers",
-    "Open Vol Surface and check model badges seam location and stale badges",
-    "Cross-check one ATM IV against exchange series IV on CZCE or per-contract sources",
-    "Read VRP Panel together with realised volatility vintage and commodity seasonality",
+    "Start with Data Health and confirm the TqSdk feed and colour convention before reading numbers",
+    "Open Vol Surface and check model, expiry, ATM IV and stale cycles",
+    "Compare own IV with official IV where present and inspect settlement flags on last-price rows",
+    "Read VRP Panel together with realised volatility vintage and TqSdk own-history sample size",
     "Read Skew Term to locate call wing versus put wing richness",
     "Open Spread Desk and confirm at least sixty past observations before using stretch flags",
-    "Review Greeks and scenario shocks then compare cross-check deviations",
-    "Review Structures free mode BSM approximation badge and barrier distances",
+    "Review Greeks and scenario shocks; higher-order fields stay experimental regardless of convergence",
+    "Review Structures BSM approximation badge and barrier distances; autocall probability carries standard error",
+    "Use the product dropdown to select any TqSdk listed domestic futures ticker; unverified lifecycles save selection and fail closed",
     "Use Candidates as research prompts only and escalate before any trade action"
   ],
   "panels": [
@@ -316,5 +317,5 @@
       "Autocall or barrier proximity under 3%"
     ]
   },
-  "guide_content_hash": "b55317297428aa549833cc04eedc9df94753421d559bbf2b68b65bbddc4db7ec"
+  "guide_content_hash": "d0fef52a2888fdc386fec4c540e96d0ed3c67abe4c88c808f61a04a49d25f4fa"
 }

@@ -1,0 +1,64 @@
+{
+  "run_id": "d2b73f097fa54316",
+  "case_id": "real_d2b73f097fa54316",
+  "trace_artifact": {
+    "cleaned_parquet": "/tmp/cnvol_repo/artifacts/cleaned/ZN_2026-12-25_42c11d899342fcce.parquet",
+    "cleaned_sha256": "42c11d899342fcce7127b93409196120a74c3aea5a31c0761df25f347c466bc6",
+    "raw_parquet": "/tmp/cnvol_repo/artifacts/raw/ZN_2026-12-25_cdd287c75274e294.parquet",
+    "raw_sha256": "cdd287c75274e294c37014fa9496b89dde8885c4c2f9e5a89c3d4e5f036f180a"
+  },
+  "tool_calls": [
+    {
+      "duration_ms": 1389.0,
+      "ok": true,
+      "option_rows": 194,
+      "product": "ZN",
+      "settlement_flag_count": 192,
+      "tool": "tqsdk.chain_worker_pool",
+      "worker_ms": 1385.0,
+      "worker_timings_ms": {
+        "futures_query_ms": 41.98574100018959,
+        "futures_quote_ms": 133.51747100023204,
+        "option_discovery_ms": 510.2131979997466,
+        "option_meta_ms": 10.27402699992308,
+        "option_quote_ms": 219.3522950001352,
+        "settlement_query_ms": 421.4395849999164,
+        "tq_greeks_ref_ms": 45.60588000003918
+      }
+    },
+    {
+      "elapsed_ms": 5755.8,
+      "errors": [],
+      "max_worker_elapsed_ms": 1638.4,
+      "ok": true,
+      "partitions": 3,
+      "tool": "tqsdk.kline_partition_pool",
+      "workers_used": 3
+    },
+    {
+      "bars": 120,
+      "duration_ms": 1504.8,
+      "ok": true,
+      "symbol": "ZN0",
+      "tool": "tqsdk.get_kline_serial"
+    },
+    {
+      "bars": 120,
+      "duration_ms": 0.0,
+      "ok": true,
+      "symbol": "ZN0",
+      "tool": "tqsdk.get_kline_serial"
+    }
+  ],
+  "latency_s": 14.685793335000199,
+  "cost_currency": 0.0,
+  "tokens": 0,
+  "versions": {
+    "engine": "1.0.0",
+    "harness": "1.0.0",
+    "model": "1.0.0",
+    "prompt": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "failure_class": null
+}

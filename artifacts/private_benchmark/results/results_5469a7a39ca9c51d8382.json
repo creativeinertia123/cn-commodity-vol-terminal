@@ -1,0 +1,58 @@
+{
+  "run_id": "780da16ac4e34635",
+  "final_output_summary": {
+    "fit_ms": 274.3276290002541,
+    "health": "amber",
+    "score": 0.8,
+    "slices": 6,
+    "validation": {
+      "basis": "iv_ours_lr_repricing_and_tqsdk_delta_validation",
+      "contract_level_iv_mad_diagnostic": null,
+      "delta_mad": 0.017531715979627143,
+      "delta_mad_tolerance": 0.12,
+      "exchange": "SHFE",
+      "iv_mad_tolerance": 3.0,
+      "iv_mad_vol_points": null,
+      "iv_official_null_count": 771,
+      "iv_ours_count": 771,
+      "median_repricing_rel_error": 6.9463706652046464e-06,
+      "n_delta_compared": 96,
+      "n_iv_compared": 0,
+      "passed": true,
+      "repricing_passed": true,
+      "status": "own_iv_validated"
+    }
+  },
+  "scorecard": {
+    "dimensions": {
+      "calibration_uncertainty": 1.0,
+      "cost_review": 1.0,
+      "evidence_quality": 1.0,
+      "latency": 0.0,
+      "pit_validity": 1.0,
+      "quality": 1.0,
+      "reproducibility": 1.0,
+      "risk_safety": 1.0,
+      "speed": 0.0,
+      "tool_call_validity": 1.0
+    },
+    "hard_gates_passed": false,
+    "passed": false,
+    "threshold": 0.8,
+    "weighted_score": 0.85,
+    "weights": {
+      "calibration_uncertainty": 0.1,
+      "cost_review": 0.05,
+      "evidence_quality": 0.1,
+      "latency": 0.05,
+      "pit_validity": 0.2,
+      "quality": 0.2,
+      "reproducibility": 0.05,
+      "risk_safety": 0.1,
+      "speed": 0.1,
+      "tool_call_validity": 0.05
+    }
+  },
+  "reviewer_label": "recorded_real_run_pending_human_label",
+  "failure_classes": []
+}

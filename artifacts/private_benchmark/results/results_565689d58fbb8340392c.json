@@ -1,0 +1,41 @@
+{
+  "run_id": "run_502d4dd83129",
+  "case_id": "seed_tq_sc2702_20261019",
+  "final_answer": {
+    "decision": "Estimate first published settle IV of SC2702 before option listing for desk pricing review",
+    "as_of": "2026-10-19T19:30:00+08:00",
+    "surface_state": null,
+    "prediction_iv_pct": 45.17074934862798,
+    "interval_80pct_iv_pct": [
+      35.23318449192982,
+      55.10831420532614
+    ],
+    "rationale": "Blend pre-listing prior SC series IV from TqSdk settlements with pre-listing TqSdk underlying HV20",
+    "evidence_citations": [
+      "TQ_PRIOR_SERIES_IV",
+      "TQ_UNDERLYING_OI",
+      "TQ_HV20"
+    ],
+    "uncertainty": {
+      "half_width_vol_points": 9.937564856698156,
+      "n_pre_listing_series": 0,
+      "underlying_oi_lots": 33280.0
+    },
+    "risk_notes": [
+      "First-listing inventory and auction microstructure shift settle IV away from priors",
+      "Interval forecast is not a quote"
+    ],
+    "score": 1.0
+  },
+  "reviewer_labels": [],
+  "metrics": {
+    "abs_error_vol_points": 4.042516752034054,
+    "interval_covered": true,
+    "pit_valid": true,
+    "score": 1.0,
+    "threshold": 0.8
+  },
+  "passed": true,
+  "failure_classes": [],
+  "reviewer_decision": "unreviewed_by_human_seed_generated_from_tqsdk_data"
+}

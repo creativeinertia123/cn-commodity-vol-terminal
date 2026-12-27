@@ -1,0 +1,51 @@
+{
+  "as_of": "2026-12-27T05:08:15.140863+00:00",
+  "configs": [
+    {
+      "config": "lr201_restarts2",
+      "fit_time_ms": 96.24591300052998,
+      "max_slice_rmse_vol": 0.04449095580563157,
+      "mean_rmse_vol": 0.015487808589169533,
+      "mean_fit_ms_state": 41.162758000609756,
+      "cycle_budget_ok": true,
+      "fit_budget_ok": true,
+      "rejected_roots": 0,
+      "on_pareto_frontier": true,
+      "near_best_balanced_pass": true
+    },
+    {
+      "config": "lr301_restarts3",
+      "fit_time_ms": 111.27359200054343,
+      "max_slice_rmse_vol": 0.04449141584755909,
+      "mean_rmse_vol": 0.015487933895097146,
+      "mean_fit_ms_state": 56.41734799974074,
+      "cycle_budget_ok": true,
+      "fit_budget_ok": true,
+      "rejected_roots": 0,
+      "on_pareto_frontier": false,
+      "near_best_balanced_pass": false
+    },
+    {
+      "config": "lr201_restarts1",
+      "fit_time_ms": 85.51274399997055,
+      "max_slice_rmse_vol": 0.04449095580563157,
+      "mean_rmse_vol": 0.015487811537783289,
+      "mean_fit_ms_state": 30.265319999671192,
+      "cycle_budget_ok": true,
+      "fit_budget_ok": true,
+      "rejected_roots": 0,
+      "on_pareto_frontier": true,
+      "near_best_balanced_pass": true
+    }
+  ],
+  "pareto_frontier": [
+    "lr201_restarts2",
+    "lr201_restarts1"
+  ],
+  "scorecard_speed_metrics": {
+    "fit_budget_ms": 15000,
+    "full_cycle_budget_s": 240,
+    "panel_paint_ms": 16,
+    "panel_paint_status": "Measured by Windows desktop client telemetry; not measured in Linux engine process"
+  }
+}

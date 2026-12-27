@@ -1,0 +1,20 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom by request
+ * paper: #F4F1EA · accent: #1F5C8B · display: Calibri · body: Calibri
+ * nav: flat top workbench bar with registry select and plain text tabs · footer: none by P2 level-1 rule
+ * signature: uncapped live volatility and pair ledger with fitted smile curves · posture: restrained
+ * states: default, hover, focus-visible, active, disabled, loading, empty, error, full
+ * axes: light/grotesk-sans/cool · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P5 H4 E4 S5 R5 V4 · weakest: H, level-1-only P2 rule removes section captions; solved by single h1, aligned tabular columns and whitespace rhythm */
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px;
+  --text-md: 15px; --text-h1: 20px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms;
+  --color-paper: #F4F1EA; --color-surface: #FBFAF7; --color-paper-2: #EAE6DE; --color-paper-3: #DFD9CC;
+  --color-paper-4: #F4F1EA; --color-ink: #1F252B; --color-ink-2: #323C45; --color-muted: #56606A;
+  --color-rule: #D4CEC2; --color-accent: #1F5C8B; --color-accent-ink: #FFFFFF; --color-focus: #1F5C8B;
+  --color-ok: #1B7A4B; --color-risk: #B33A3A; --color-error: #B33A3A; --color-success: #1B7A4B;
+  --font-display: "Calibri", sans-serif; --font-body: "Calibri", sans-serif; --font-outlier: var(--font-body);
+  --radius-card: 2px; --rule-hair: 1px; --shadow-card: none;
+  --container: 1600px; --gutter: 16px; --z-base: 1; --z-sticky: 200;
+}

@@ -1,0 +1,29 @@
+{
+  "case_id": "seed_tq_sc2702_20261019",
+  "pattern": "first_settle_iv_new_listing",
+  "task": {
+    "task_id": "seed_SC2702_2026-10-19",
+    "decision": "Estimate first published settle IV of SC2702 before option listing for desk pricing review",
+    "as_of": "2026-10-19T19:30:00+08:00",
+    "universe": [
+      "SC"
+    ],
+    "evidence_rule": "pre_listing_tqsdk_only_timestamped_evidence",
+    "score_threshold": 0.8,
+    "prompt_version": "1.0.0"
+  },
+  "universe": [
+    "SC"
+  ],
+  "product": "SC",
+  "series": "SC2702",
+  "listing_date": "2026-10-20",
+  "as_of": "2026-10-19T19:30:00+08:00",
+  "label_commitment_sha256": "8c2e8f37f45a46584185e7cc7d2c080b25b0794a905009168a43f0b289d1c05d",
+  "label_iv_pct_frozen": 49.21326610066203,
+  "label_kind": "tqsdk_official_first_settlement_price_converted_to_LR_iv",
+  "label_separation_rule": "Label stored only in frozen case evaluation block and commitment hash; never passed to predictor or EvidenceLedger",
+  "prompt": "Estimate first published settle IV of SC2702 before option listing for desk pricing review",
+  "full_prompt_version": "1.0.0",
+  "reviewer_labels": []
+}

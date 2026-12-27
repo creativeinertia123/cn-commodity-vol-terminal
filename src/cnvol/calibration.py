@@ -136,7 +136,7 @@ class CalibrationEngine:
                         extra["butterfly_min_g"] = sfit.get("butterfly_min_g")
             strike_min, strike_max = (float(np.min(Kv)), float(np.max(Kv))) if strikes_n else (F * 0.8, F * 1.2)
             # Forward ATM log-moneyness skew estimate at +/-10% strikes.
-            m_left = np.array([float(eval_model_slice(model, params, F, T, np.array([F * 0.9]))[0])])
+            m_left = float(eval_model_slice(model, params, F, T, np.array([F * 0.9]))[0])
             m_mid = float(eval_model_slice(model, params, F, T, np.array([F]))[0])
             m_right = float(eval_model_slice(model, params, F, T, np.array([F * 1.1]))[0])
             skew = (m_right - m_left) * 100.0
@@ -205,6 +205,11 @@ class CalibrationEngine:
                          "model_version": "1.0.0"}
         validation = validate_against_exchange(product, snapshot, surface_state, model_iv_by_symbol, r, blended, self.contract)
         surface_state["exchange_validation"] = validation
+        surface_state["contract_iv"] = [
+            {"symbol": row["symbol"], "series_key": row["series_key"], "iv_ours": model_iv_by_symbol.get(row["symbol"]),
+             "iv_official": row.get("iv_official"), "price": row.get("price"), "settlement_flag": bool(row.get("settlement_flag"))}
+            for row in snapshot.get("rows", [])
+        ]
         return surface_state
 
 
@@ -224,10 +229,11 @@ def validate_against_exchange(product: str, snapshot: dict[str, Any], surface: d
     iv_diffs = []
     contract_iv_diffs = []
     delta_diffs = []
+    repricing_rel_errs = []
     matched_iv = 0
     matched_delta = 0
+    iv_ours_n = 0
     exch = cfg_rows[0].get("exchange") if cfg_rows else ""
-    # Series-level IV validation for SHFE/INE (series_iv_pct), per-contract for CZCE/GFEX and DCE where published.
     for s in surface["slices"]:
         srows = [x for x in cfg_rows if x["series_key"] == s["series_key"] and x.get("series_iv_pct") is not None]
         if srows and exch in ("SHFE", "INE"):
@@ -237,10 +243,20 @@ def validate_against_exchange(product: str, snapshot: dict[str, Any], surface: d
             iv_diffs.append(diff)
             matched_iv += 1
     for row in cfg_rows:
-        miv = model_iv_by_symbol.get(row["symbol"])
-        eiv = row.get("iv_exchange_pct")
+        miv = model_iv_by_symbol.get(row["symbol"]) or row.get("iv_ours")
+        if miv is not None and np.isfinite(miv):
+            iv_ours_n += 1
+        eiv = row.get("iv_official") if row.get("iv_official") is not None else row.get("iv_exchange_pct")
         if miv is not None and eiv is not None and row.get("series_iv_pct") is None:
             contract_iv_diffs.append(abs(miv * 100.0 - float(eiv)))
+        if miv is not None:
+            # Validate our IV by repricing on the same tree at the settlement/last-settlement input price.
+            try:
+                rp = lr_price_scalar(float(row["underlying_price"]), float(row["strike"]), float(row["T"]), r, float(miv),
+                                     row["option_type"] == "C", row.get("style", "american").lower() == "american", 201)
+                repricing_rel_errs.append(abs(rp - float(row["price"])) / max(abs(float(row["price"])), 1e-9))
+            except Exception:
+                pass
         if miv is not None and row.get("delta_exchange") is not None:
             md = model_delta(float(row["underlying_price"]), float(row["strike"]), float(row["T"]), r,
                              row["option_type"] == "C", miv, row.get("style", "american"))
@@ -251,11 +267,29 @@ def validate_against_exchange(product: str, snapshot: dict[str, Any], surface: d
     delta_mad = float(np.mean(delta_diffs)) if delta_diffs else None
     iv_tol = float(limits["max_exchange_iv_mad_vol_points"])
     d_tol = float(limits["max_exchange_delta_mad"])
-    source_unavailable = matched_iv == 0 and len(contract_iv_diffs) == 0
-    passed = (not source_unavailable) and (iv_mad is not None and iv_mad <= iv_tol) and (delta_mad is None or delta_mad <= d_tol)
-    return {"basis": ("series_atm_iv_vs_series_iv" if iv_diffs else "contract_iv_vs_contract_iv"),
-            "exchange": exch, "iv_mad_vol_points": iv_mad, "iv_mad_tolerance": iv_tol,
+    median_reprice_err = float(np.median(repricing_rel_errs)) if repricing_rel_errs else None
+    repricing_passed = median_reprice_err is not None and median_reprice_err <= 1e-3
+    iv_official_absent = (matched_iv == 0 and len(contract_iv_diffs) == 0)
+    if not iv_official_absent:
+        status = "pass" if ((iv_mad is not None and iv_mad <= iv_tol) and (delta_mad is None or delta_mad <= d_tol)) else "over_tolerance"
+        basis = "series_atm_iv_vs_series_iv" if iv_diffs else "contract_iv_vs_contract_iv"
+    else:
+        # G04: official IV omitted -> own LR IV stands and is validated by repricing and delta comparison.
+        delta_ok = (delta_mad is not None and matched_delta >= 5 and delta_mad <= d_tol)
+        if repricing_passed and iv_ours_n >= 5 and delta_ok:
+            status = "own_iv_validated"
+        elif iv_ours_n == 0:
+            status = "source_unavailable"
+        elif repricing_passed and matched_delta == 0:
+            status = "own_iv_reprice_only_delta_ref_unavailable"
+        else:
+            status = "over_tolerance"
+        basis = "iv_ours_lr_repricing_and_tqsdk_delta_validation"
+    passed = status in ("pass", "own_iv_validated")
+    return {"basis": basis, "exchange": exch, "iv_mad_vol_points": iv_mad, "iv_mad_tolerance": iv_tol,
             "n_iv_compared": matched_iv if iv_diffs else len(contract_iv_diffs),
             "contract_level_iv_mad_diagnostic": float(np.mean(contract_iv_diffs)) if contract_iv_diffs else None,
             "delta_mad": delta_mad, "delta_mad_tolerance": d_tol, "n_delta_compared": matched_delta,
-            "passed": passed, "status": "source_unavailable" if source_unavailable else ("pass" if passed else "over_tolerance")}
+            "iv_ours_count": iv_ours_n, "median_repricing_rel_error": median_reprice_err,
+            "repricing_passed": repricing_passed, "iv_official_null_count": sum(1 for r0 in cfg_rows if r0.get("iv_official") is None),
+            "passed": passed, "status": status}

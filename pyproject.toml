@@ -19,12 +19,12 @@ dependencies = [
   "pyarrow==17.0.0",
   "websockets>=12.0,<18.0",
   "requests>=2.31.0",
-  "akshare==1.20.97",
-  "tzdata>=2024.1"
+  "tqsdk==3.10.6",
+    "tzdata>=2024.1"
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pydantic>=2.9", "holidays>=0.44", "matplotlib>=3.8"]
+dev = ["pytest>=8.0", "pydantic>=2.9", "matplotlib>=3.8", "QuantLib==1.44.1", "pillow>=10.0"]
 
 [project.scripts]
 cnvol = "cnvol.cli:main"
@@ -34,5 +34,6 @@ package-dir = {"" = "src"}
 packages = ["cnvol"]
 
 [tool.pytest.ini_options]
+pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"

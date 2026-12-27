@@ -1,0 +1,153 @@
+{
+  "run_id": "5daf8c8821d9494a",
+  "product": "SC",
+  "as_of": "2026-12-25T23:15:00+08:00",
+  "task": {
+    "task_id": "SC-20261225231500",
+    "decision": "Decide whether SC fitted volatility wings and spread signals merit desk review",
+    "as_of": "2026-12-25T23:15:00+08:00",
+    "universe": [
+      "SC"
+    ],
+    "evidence_rule": "as_of_available_sources_only_with_citations",
+    "score_threshold": 0.8,
+    "prompt_version": "1.0.0"
+  },
+  "versions": {
+    "model": "1.0.0",
+    "harness": "1.0.0",
+    "prompt": "1.0.0",
+    "engine": "1.0.0",
+    "schema": "1.0.0"
+  },
+  "config_hash": "50c0b2bc87252fa17be3d348d0607cde23d36ecd3b79b097fea6bb14d2b7ff44",
+  "code_digest": "b1538b490d5824ed35d6def683cfb491e5d71946c46d9b2a0455e3eb18590b00",
+  "runtime": {
+    "python": "3.11.11",
+    "system": "Linux",
+    "machine": "x86_64"
+  },
+  "ad_hoc": false,
+  "stages": {
+    "snapshot_ms": 2727.479964000395,
+    "calibration_ms": 90.22270699961155,
+    "spread_ms": 5406.7874909997045,
+    "structures_ms": 0.008900000011635711,
+    "greeks_ms": 1758.979963999991,
+    "desk_seed_ms": 7764.421632999984,
+    "desk_seed_overlap_wait_ms": 596.9848559998354,
+    "desk_ms": 596.985255999698
+  },
+  "tool_calls": [
+    {
+      "tool": "tqsdk.chain_worker_pool",
+      "product": "SC",
+      "ok": true,
+      "duration_ms": 1926.0,
+      "worker_ms": 1924.2,
+      "settlement_flag_count": 264,
+      "option_rows": 264,
+      "worker_timings_ms": {
+        "futures_query_ms": 41.63276899998891,
+        "option_discovery_ms": 822.0188860000235,
+        "futures_quote_ms": 134.43930199991883,
+        "option_quote_ms": 274.1701589998229,
+        "option_meta_ms": 13.246825000351237,
+        "settlement_query_ms": 587.7306309998858,
+        "tq_greeks_ref_ms": 47.474504000092566
+      }
+    },
+    {
+      "tool": "tqsdk.kline_partition_pool",
+      "ok": true,
+      "partitions": 5,
+      "workers_used": 5,
+      "elapsed_ms": 5101.9,
+      "max_worker_elapsed_ms": 2467.1,
+      "errors": []
+    },
+    {
+      "tool": "tqsdk.get_kline_serial",
+      "symbol": "SC0",
+      "ok": true,
+      "duration_ms": 83.4,
+      "bars": 120
+    },
+    {
+      "tool": "tqsdk.get_kline_serial",
+      "symbol": "SC0",
+      "ok": true,
+      "duration_ms": 0.0,
+      "bars": 120
+    }
+  ],
+  "artifacts": {
+    "raw_parquet": "/tmp/cnvol_repo/artifacts/raw/SC_2026-12-25_806b4ce105936e49.parquet",
+    "raw_sha256": "806b4ce105936e49c2dc583a9dc121e60105e330703a53119b60250333b0c2a8",
+    "cleaned_parquet": "/tmp/cnvol_repo/artifacts/cleaned/SC_2026-12-25_ddd5ee693ddd9b2c.parquet",
+    "cleaned_sha256": "ddd5ee693ddd9b2c78b78e2a0699b9738973ad8e2ea9726b25b0d9607aa3e030"
+  },
+  "tokens": 0,
+  "cost_currency": 0.0,
+  "review_burden_minutes_estimate": 1.5,
+  "requested_as_of": "2026-12-25T23:15:00+08:00",
+  "tool_call_count": 4,
+  "latency_ms": 10585.569802000009,
+  "latency_s": 10.585569802000009,
+  "pit_valid": true,
+  "leakage_events": [],
+  "final_output_summary": {
+    "score": 1.0,
+    "slices": 3,
+    "health": "green",
+    "validation": {
+      "basis": "iv_ours_lr_repricing_and_tqsdk_delta_validation",
+      "exchange": "INE",
+      "iv_mad_vol_points": null,
+      "iv_mad_tolerance": 3.0,
+      "n_iv_compared": 0,
+      "contract_level_iv_mad_diagnostic": null,
+      "delta_mad": 0.038676617130967476,
+      "delta_mad_tolerance": 0.12,
+      "n_delta_compared": 48,
+      "iv_ours_count": 254,
+      "median_repricing_rel_error": 3.817677471599385e-06,
+      "repricing_passed": true,
+      "iv_official_null_count": 264,
+      "passed": true,
+      "status": "own_iv_validated"
+    },
+    "fit_ms": 64.97047099992415
+  },
+  "scorecard": {
+    "dimensions": {
+      "quality": 1.0,
+      "pit_validity": 1.0,
+      "evidence_quality": 1.0,
+      "calibration_uncertainty": 1.0,
+      "tool_call_validity": 1.0,
+      "latency": 1.0,
+      "cost_review": 1.0,
+      "risk_safety": 1.0,
+      "reproducibility": 1.0,
+      "speed": 1.0
+    },
+    "weights": {
+      "quality": 0.2,
+      "pit_validity": 0.2,
+      "evidence_quality": 0.1,
+      "calibration_uncertainty": 0.1,
+      "tool_call_validity": 0.05,
+      "latency": 0.05,
+      "cost_review": 0.05,
+      "risk_safety": 0.1,
+      "reproducibility": 0.05,
+      "speed": 0.1
+    },
+    "weighted_score": 1.0,
+    "threshold": 0.8,
+    "hard_gates_passed": true,
+    "passed": true
+  },
+  "ok": true
+}
