@@ -152,6 +152,9 @@ class ContractMaster:
         if tq_exp:
             return tq_exp, {"derived": False, "explicit_master_override": True, "rule_source": "tqsdk_expire_datetime",
                             "citation": "TqSdk query_symbol_info expire_datetime"}
+        if (cfg.get("ltd_rule") or {}).get("kind") == "tqsdk_expire_datetime":
+            return None, {"reason": "TqSdk expire_datetime not yet loaded for this series", "rule_source": "tqsdk_expire_datetime",
+                          "derived": False, "explicit_master_override": False}
         expiry, meta = self.calendar.expiry_from_rule(cfg["ltd_rule"], month_raw, exch, as_of.date())
         if not cfg.get("rule_history_complete", True) and as_of.date().year < 2024:
             return None, {"reason": "Rule history before 2024 incomplete; TqSdk master date required", **meta}

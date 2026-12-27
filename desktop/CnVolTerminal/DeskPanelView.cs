@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Text.Json.Nodes;
 using CnVolProtocol;
 
@@ -7,19 +8,22 @@ public sealed class DeskPanelView : UserControl
 {
     private readonly string _panelId;
     private readonly Label _heading;
-    private readonly Button _detachButton;
-    private readonly Dictionary<BufferedGrid, (string[] Headers, List<string[]> Rows)> _grids = new();
     private readonly List<BufferedGrid> _gridOrder = new();
     private BufferedGrid? _activeGrid;
-    private HeatmapControl? _heat;
-    private PolylineControl? _poly;
+    private PlotlyChartView? _chart;
+    private JsonObject? _volChartNode;
+    private JsonObject? _skewChartNode;
     private JsonObject? _lastProductView;
     private JsonNode? _lastRoot;
     private string _product = "SC";
+    private string _selectedExpiry = "";
+    private bool _loading;
 
-    public event Action<DeskPanelView>? DetachRequested;
     public event Action<string, string>? DismissRequested;
     public event Action<string>? DrilldownRequested;
+    public event Action<string>? ExpiryChanged;
+
+    public DragGrip DragHandle { get; }
 
     public DeskPanelView(string panelId, string title, string[] mainHeaders, Action<string>? onProductSwitch = null)
     {
@@ -30,25 +34,25 @@ public sealed class DeskPanelView : UserControl
         Dock = DockStyle.Fill;
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(12, 8, 12, 12) };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         // Level-1 heading row with functional controls only (no notes, badges or endnotes).
-        var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+        var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+        top.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 24));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         top.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        DragHandle = new DragGrip { Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 6, 4, 0) };
         _heading = new Label { Text = title, AutoSize = false, Dock = DockStyle.Fill, ForeColor = UiTokens.Ink, Font = UiTokens.Heading, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(2, 0, 8, 0) };
-        var actions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+        var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
 
-        _detachButton = MakeButton("Detach", (_, _) => DetachRequested?.Invoke(this));
-        actions.Controls.Add(_detachButton);
         if (panelId == "candidates")
         {
             var dismiss = MakeButton("Dismiss", (_, _) =>
             {
                 if (_activeGrid is not null && _activeGrid.CurrentRow?.Index is int idx)
                 {
-                    if (idx >= 0 && idx < _grids[_activeGrid].Rows.Count && _lastRoot?["candidate_index"] is JsonArray ci && idx < ci.Count)
+                    if (idx >= 0 && idx < _activeGrid.DataRows.Count && _lastRoot?["candidate_index"] is JsonArray ci && idx < ci.Count)
                     {
                         var prod = ci[idx]?["product"]?.ToString() ?? "";
                         DismissRequested?.Invoke(prod + "|" + (ci[idx]?["row"] as JsonArray)?[0]?.ToString(), prod);
@@ -62,8 +66,9 @@ public sealed class DeskPanelView : UserControl
             var drill = MakeButton("Drilldown", (_, _) => DrilldownRequested?.Invoke(_product));
             actions.Controls.Add(drill);
         }
-        top.Controls.Add(_heading, 0, 0);
-        top.Controls.Add(actions, 1, 0);
+        top.Controls.Add(DragHandle, 0, 0);
+        top.Controls.Add(_heading, 1, 0);
+        top.Controls.Add(actions, 2, 0);
         root.Controls.Add(top, 0, 0);
 
         var body = new Panel { Dock = DockStyle.Fill, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
@@ -72,30 +77,26 @@ public sealed class DeskPanelView : UserControl
 
         if (panelId == "vol")
         {
-            // One supporting chart column and the tabular spine; layout explains without sub-captions.
+            // Expiry table on the left drives the Plotly smile and surface heatmap on the right.
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
             var g = CreateGrid(mainHeaders);
             g.Margin = new Padding(0, 0, 8, 0);
+            g.RowActivated += OnGridRowActivated;
             split.Controls.Add(g, 0, 0);
-            var right = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
-            right.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
-            _poly = new PolylineControl { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 4) };
-            _heat = new HeatmapControl { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
-            right.Controls.Add(_poly, 0, 0);
-            right.Controls.Add(_heat, 0, 1);
-            split.Controls.Add(right, 1, 0);
+            _chart = new PlotlyChartView("vol") { Margin = new Padding(0) };
+            split.Controls.Add(_chart, 1, 0);
             body.Controls.Add(split);
         }
         else if (panelId == "greeks")
         {
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.Percent, i == 0 ? 22 : 39));
             var g0 = CreateGrid(mainHeaders.Take(5).ToArray()); g0.Margin = new Padding(0, 0, 0, 4);
             var g1 = CreateGrid(new[] { "Scenario", "Shock PnL" }); g1.Margin = new Padding(0, 4, 0, 4);
             var g2 = CreateGrid(new[] { "Expiry", "Delta", "Gamma", "Vega 1PCT", "Theta Day", "Rho 1PCT" }); g2.Margin = new Padding(0, 4, 0, 0);
+            g2.RowActivated += OnGridRowActivated;
             layout.Controls.Add(g0, 0, 0);
             layout.Controls.Add(g1, 0, 1);
             layout.Controls.Add(g2, 0, 2);
@@ -104,12 +105,12 @@ public sealed class DeskPanelView : UserControl
         else if (panelId == "skew")
         {
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
             var g = CreateGrid(mainHeaders); g.Margin = new Padding(0, 0, 8, 0);
-            _poly = new PolylineControl { Dock = DockStyle.Fill };
+            _chart = new PlotlyChartView("skew") { Margin = new Padding(0) };
             split.Controls.Add(g, 0, 0);
-            split.Controls.Add(_poly, 1, 0);
+            split.Controls.Add(_chart, 1, 0);
             body.Controls.Add(split);
         }
         else
@@ -122,7 +123,7 @@ public sealed class DeskPanelView : UserControl
     {
         var b = new Button
         {
-            Text = text, AutoSize = true, Height = 32, Width = 86, FlatStyle = FlatStyle.Flat,
+            Text = text, AutoSize = true, Height = 32, MinimumSize = new Size(86, 32), FlatStyle = FlatStyle.Flat,
             BackColor = UiTokens.Toolbar, ForeColor = UiTokens.Ink, Font = UiTokens.ButtonFont,
             Margin = new Padding(4, 4, 0, 2), Cursor = Cursors.Hand, TabStop = true,
         };
@@ -140,7 +141,6 @@ public sealed class DeskPanelView : UserControl
         g.SetData(headers, Array.Empty<string[]>());
         g.Enter += (_, _) => _activeGrid = g;
         g.MouseDown += (_, _) => _activeGrid = g;
-        _grids[g] = (headers, new List<string[]>());
         _gridOrder.Add(g);
         _activeGrid ??= g;
         return g;
@@ -148,45 +148,219 @@ public sealed class DeskPanelView : UserControl
 
     private static void Put(BufferedGrid grid, List<string[]> rows) => grid.SetData(grid.Headers, rows);
 
-    public void Bind(string product, JsonNode root)
+    private void OnGridRowActivated(string key)
+    {
+        if (_loading) return;
+        if (key == _selectedExpiry) return;
+        _selectedExpiry = key;
+        PushCharts();
+        ExpiryChanged?.Invoke(key);
+    }
+
+    public void SetSelectedExpiry(string expiry)
+    {
+        if (string.IsNullOrEmpty(expiry) || expiry == _selectedExpiry) return;
+        _selectedExpiry = expiry;
+        _loading = true;
+        try
+        {
+            if (_panelId == "vol" && _gridOrder.Count > 0)
+                _gridOrder[0].SelectFirstColumnValue(expiry);
+        }
+        finally { _loading = false; }
+        PushCharts();
+    }
+
+    public void Bind(string product, JsonNode root, string notice = "", string selectedExpiry = "")
     {
         _product = product;
         _lastRoot = root;
         _lastProductView = root["products"]?[product] as JsonObject;
         var pv = _lastProductView?[_panelId] as JsonObject;
-        switch (_panelId)
+        if (!string.IsNullOrEmpty(selectedExpiry)) _selectedExpiry = selectedExpiry;
+        string emptyTitle = "", emptyDetail = "";
+        bool globalPanel = _panelId is "health" or "candidates";
+        if (_lastProductView is null && !globalPanel)
         {
-            case "vol":
-                Put(_gridOrder[0], PanelJson.Rows(pv));
-                var lines = new List<JsonArray?>();
-                if (pv?["chart"]?["polylines"] is JsonArray polys)
-                    foreach (var item in polys) lines.Add(item?["points"] as JsonArray);
-                _poly?.SetPolylines(lines);
-                _heat?.SetCells(pv?["chart"]?["heatmap_cells"] as JsonArray);
-                break;
-            case "vrp":
-            case "spread":
-            case "structures":
-                Put(_gridOrder[0], PanelJson.Rows(pv));
-                break;
-            case "skew":
-                Put(_gridOrder[0], PanelJson.Rows(pv));
-                var termLine = new List<JsonArray?>();
-                if (pv?["chart"]?["term_polyline"] is JsonArray tp) termLine.Add(tp);
-                _poly?.SetPolylines(termLine);
-                break;
-            case "greeks":
-                Put(_gridOrder[0], PanelJson.Rows(pv));
-                Put(_gridOrder[1], ReadArr(pv?["scenario_rows"]));
-                Put(_gridOrder[2], ReadLadderRows(pv));
-                break;
-            case "candidates":
-                Put(_gridOrder[0], ReadCandidateRows(root));
-                break;
-            case "health":
-                Put(_gridOrder[0], PanelJson.RootRows(root, "health_rows"));
-                break;
+            emptyTitle = $"No calibrated state for {product}";
+            emptyDetail = string.IsNullOrWhiteSpace(notice) ? "Pick a verified product or press F5 to run the watchlist." : notice;
         }
+        else if (_lastProductView is not null && pv is null && !globalPanel)
+        {
+            emptyTitle = $"No {_heading.Text} data for {product}";
+            emptyDetail = notice;
+        }
+        else if (_lastProductView is null && globalPanel)
+        {
+            emptyTitle = "No rows yet";
+            emptyDetail = string.IsNullOrWhiteSpace(notice) ? "Press F5 to run the watchlist." : notice;
+        }
+        foreach (var grid in _gridOrder) grid.SetEmptyState(emptyTitle, emptyDetail);
+
+        _loading = true;
+        string defaultChosen = "";
+        try
+        {
+            switch (_panelId)
+            {
+                case "vol":
+                    Put(_gridOrder[0], PanelJson.Rows(pv));
+                    _volChartNode = pv?["chart"] as JsonObject;
+                    var rows = _gridOrder[0].DataRows;
+                    if (rows.Count > 0)
+                    {
+                        bool found = false;
+                        if (!string.IsNullOrEmpty(_selectedExpiry))
+                            for (int i = 0; i < rows.Count; i++)
+                                if (rows[i].Length > 0 && rows[i][0] == _selectedExpiry) { found = true; break; }
+                        string expiry = found ? _selectedExpiry : (rows[0].Length > 0 ? rows[0][0] : "");
+                        if (!found) defaultChosen = expiry;
+                        _selectedExpiry = expiry;
+                        _gridOrder[0].SelectFirstColumnValue(expiry);
+                    }
+                    break;
+                case "vrp":
+                case "spread":
+                case "structures":
+                    Put(_gridOrder[0], PanelJson.Rows(pv));
+                    break;
+                case "skew":
+                    Put(_gridOrder[0], PanelJson.Rows(pv));
+                    _skewChartNode = pv?["chart"] as JsonObject;
+                    break;
+                case "greeks":
+                    Put(_gridOrder[0], PanelJson.Rows(pv));
+                    Put(_gridOrder[1], ReadArr(pv?["scenario_rows"]));
+                    Put(_gridOrder[2], ReadLadderRows(pv));
+                    break;
+                case "candidates":
+                    Put(_gridOrder[0], ReadCandidateRows(root));
+                    break;
+                case "health":
+                    Put(_gridOrder[0], PanelJson.RootRows(root, "health_rows"));
+                    break;
+            }
+        }
+        finally { _loading = false; }
+        PushCharts();
+        if (!string.IsNullOrEmpty(defaultChosen) && defaultChosen != selectedExpiry)
+            ExpiryChanged?.Invoke(defaultChosen);
+    }
+
+    private void PushCharts()
+    {
+        if (_chart is null) return;
+        if (_panelId == "vol")
+            _chart.SetPayload(BuildVolPayload(_volChartNode, _selectedExpiry));
+        else if (_panelId == "skew")
+            _chart.SetPayload(BuildSkewPayload(_skewChartNode, _selectedExpiry));
+    }
+
+    private static string BuildVolPayload(JsonObject? chartNode, string selectedExpiry)
+    {
+        var slices = new JsonArray();
+        if (chartNode?["polylines"] is JsonArray polys)
+        {
+            foreach (var p in polys)
+            {
+                if (p is not JsonObject po) continue;
+                var strikes = new JsonArray();
+                var ivs = new JsonArray();
+                if (po["points"] is JsonArray pts)
+                {
+                    foreach (var pt in pts)
+                    {
+                        if (pt is not JsonArray a || a.Count < 2) continue;
+                        strikes.Add(a[0]?.DeepClone());
+                        double iv = 0.0;
+                        try { iv = a[1]?.GetValue<double>() ?? 0.0; } catch { }
+                        ivs.Add(Math.Round(iv * 100.0, 3));
+                    }
+                }
+                slices.Add(new JsonObject
+                {
+                    ["expiry"] = po["expiry"]?.ToString() ?? "",
+                    ["model"] = po["model"]?.ToString() ?? "",
+                    ["strikes"] = strikes,
+                    ["ivs"] = ivs,
+                });
+            }
+        }
+        var heatX = new JsonArray();
+        var heatY = new JsonArray();
+        var heatZ = new JsonArray();
+        if (chartNode?["heatmap_columns"] is JsonArray cols)
+            foreach (var c in cols) heatX.Add(c?.DeepClone());
+        if (chartNode?["heatmap_rows"] is JsonArray rows)
+        {
+            foreach (var r in rows)
+            {
+                if (r is not JsonObject ro) continue;
+                heatY.Add(ro["label"]?.ToString() ?? ro["expiry"]?.ToString() ?? "");
+                var zr = new JsonArray();
+                if (ro["values"] is JsonArray vals)
+                {
+                    foreach (var v in vals)
+                    {
+                        double iv = 0.0;
+                        try { iv = v?.GetValue<double>() ?? 0.0; } catch { }
+                        zr.Add(Math.Round(iv * 100.0, 3));
+                    }
+                }
+                heatZ.Add(zr);
+            }
+        }
+        var root = new JsonObject
+        {
+            ["selected"] = selectedExpiry,
+            ["slices"] = slices,
+            ["heat"] = new JsonObject { ["x"] = heatX, ["y"] = heatY, ["z"] = heatZ },
+            ["theme"] = ThemeJson(),
+        };
+        return root.ToJsonString();
+    }
+
+    private static string BuildSkewPayload(JsonObject? chartNode, string selectedExpiry)
+    {
+        var points = new JsonArray();
+        if (chartNode?["term_points"] is JsonArray arr)
+        {
+            foreach (var item in arr)
+            {
+                if (item is not JsonObject o) continue;
+                points.Add(new JsonObject
+                {
+                    ["expiry"] = o["expiry"]?.ToString() ?? "",
+                    ["tenor_days"] = o["tenor_days"]?.DeepClone(),
+                    ["skew_vol_pts"] = o["skew_vol_pts"]?.DeepClone(),
+                    ["atm_iv"] = o["atm_iv"]?.DeepClone(),
+                    ["model"] = o["model"]?.ToString() ?? "",
+                });
+            }
+        }
+        var root = new JsonObject
+        {
+            ["selected"] = selectedExpiry,
+            ["term_points"] = points,
+            ["term_label"] = chartNode?["term_label"]?.ToString() ?? "",
+            ["theme"] = ThemeJson(),
+        };
+        return root.ToJsonString();
+    }
+
+    private static JsonObject ThemeJson()
+    {
+        var series = new JsonArray();
+        foreach (var c in UiTokens.SeriesPalette) series.Add(ColorTranslator.ToHtml(c));
+        return new JsonObject
+        {
+            ["surface"] = ColorTranslator.ToHtml(UiTokens.Surface),
+            ["ink"] = ColorTranslator.ToHtml(UiTokens.Ink),
+            ["muted"] = ColorTranslator.ToHtml(UiTokens.Muted),
+            ["grid"] = ColorTranslator.ToHtml(UiTokens.Rule),
+            ["accent"] = ColorTranslator.ToHtml(UiTokens.Accent),
+            ["series"] = series,
+        };
     }
 
     private static List<string[]> ReadCandidateRows(JsonNode root)
@@ -219,15 +393,14 @@ public sealed class DeskPanelView : UserControl
 
     public (string[] Headers, List<string[]> Rows) ActiveTable()
     {
-        if (_activeGrid is not null && _grids.TryGetValue(_activeGrid, out var v)) return v;
-        return _grids[_gridOrder[0]];
+        if (_activeGrid is not null) return (_activeGrid.Headers, _activeGrid.DataRows.ToList());
+        return (_gridOrder[0].Headers, _gridOrder[0].DataRows.ToList());
     }
 
     public double PaintP95()
     {
-        var p = _grids.Count == 0 ? 0 : _gridOrder.Max(g => g.PaintP95);
-        if (_heat is not null) p = Math.Max(p, _heat.PaintP95);
-        if (_poly is not null) p = Math.Max(p, _poly.PaintP95);
+        var p = _gridOrder.Count == 0 ? 0 : _gridOrder.Max(g => g.PaintP95);
+        if (_chart is not null) p = Math.Max(p, _chart.PaintP95);
         return p;
     }
 }

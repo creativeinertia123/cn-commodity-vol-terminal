@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using CnVolProtocol;
@@ -8,42 +7,76 @@ namespace CnVolTerminal;
 
 public sealed class BufferedGrid : DataGridView
 {
-    private IReadOnlyList<string[]> _rows = Array.Empty<string[]>();
+    private List<string[]> _rows = new();
     private string[] _headers = Array.Empty<string>();
     private readonly PaintBudgetTracker _paintTracker = new();
+    private string _emptyTitle = "";
+    private string _emptyDetail = "";
+    private int _hoverRow = -1;
+    private int _dragColumn = -1;
+    private int _dragStartX;
+    private bool _dragArmed;
+    private bool _draggingColumn;
+    private int _dropGuideX = -1;
+    private bool _rowDragArmed;
+    private bool _draggingRow;
+    private int _rowDragFrom = -1;
+    private int _rowDragStartY;
+    private int _rowDropIndex = -1;
+    private bool _suppressRowEvent;
+    private int _paintCount;
 
     public BufferedGrid()
     {
         VirtualMode = true;
         DoubleBuffered = true;
         BackgroundColor = UiTokens.Surface;
-        GridColor = UiTokens.Rule;
+        GridColor = UiTokens.GridLine;
         BorderStyle = BorderStyle.None;
         AllowUserToAddRows = false;
         AllowUserToDeleteRows = false;
         AllowUserToResizeRows = false;
+        AllowUserToOrderColumns = false;
         ReadOnly = true;
         SelectionMode = DataGridViewSelectionMode.FullRowSelect;
         MultiSelect = false;
         RowHeadersVisible = false;
         ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        ColumnHeadersHeight = 34;
-        RowTemplate.Height = 28;
+        ColumnHeadersHeight = 40;
+        RowTemplate.Height = 32;
         EnableHeadersVisualStyles = false;
-        ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+        ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
         CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        ScrollBars = ScrollBars.Vertical;
         ColumnHeadersDefaultCellStyle.BackColor = UiTokens.Toolbar;
         ColumnHeadersDefaultCellStyle.ForeColor = UiTokens.Ink;
+        ColumnHeadersDefaultCellStyle.SelectionBackColor = UiTokens.Toolbar;
+        ColumnHeadersDefaultCellStyle.SelectionForeColor = UiTokens.Ink;
         ColumnHeadersDefaultCellStyle.Font = UiTokens.TableHead;
-        ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
+        ColumnHeadersDefaultCellStyle.Padding = new Padding(10, 0, 10, 0);
+        ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
         DefaultCellStyle.BackColor = UiTokens.Surface;
         DefaultCellStyle.ForeColor = UiTokens.Ink;
         DefaultCellStyle.Font = UiTokens.Body;
-        DefaultCellStyle.Padding = new Padding(6, 0, 6, 0);
+        DefaultCellStyle.Padding = new Padding(10, 0, 10, 0);
+        DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
         DefaultCellStyle.SelectionBackColor = UiTokens.Selection;
         DefaultCellStyle.SelectionForeColor = UiTokens.Ink;
+        AlternatingRowsDefaultCellStyle.BackColor = UiTokens.SurfaceAlt;
+        AlternatingRowsDefaultCellStyle.ForeColor = UiTokens.Ink;
+        AlternatingRowsDefaultCellStyle.SelectionBackColor = UiTokens.Selection;
+        AlternatingRowsDefaultCellStyle.SelectionForeColor = UiTokens.Ink;
         CellValueNeeded += OnCellValueNeeded;
+        CellMouseEnter += OnCellMouseEnter;
+        CellMouseLeave += OnCellMouseLeave;
+        MouseDown += OnGridMouseDown;
+        MouseMove += OnGridMouseMove;
+        MouseUp += OnGridMouseUp;
+        MouseLeave += (_, _) => { if (!_draggingColumn && !_draggingRow) Cursor = Cursors.Default; };
     }
+
+    public event Action<string>? RowActivated;
 
     public IReadOnlyList<string[]> DataRows => _rows;
     public string[] Headers => _headers;
@@ -53,34 +86,85 @@ public sealed class BufferedGrid : DataGridView
     {
         foreach (var h in headers)
             if (!LabelRules.IsValidLabel(h)) throw new ArgumentException($"Invalid label: {h}");
+        bool structureChanged = _headers.Length != headers.Length || !_headers.SequenceEqual(headers);
         _headers = headers.ToArray();
-        _rows = rows;
+        _rows = rows.Select(r => r.ToArray()).ToList();
         if (Columns.Count != _headers.Length)
         {
             Columns.Clear();
-            foreach (var h in _headers) Columns.Add(new DataGridViewTextBoxColumn { HeaderText = h, MinimumWidth = 50 });
+            foreach (var h in _headers)
+                Columns.Add(new DataGridViewTextBoxColumn
+                {
+                    HeaderText = h, MinimumWidth = 64, SortMode = DataGridViewColumnSortMode.NotSortable,
+                    AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                });
         }
-        else
+        else if (structureChanged)
         {
             for (int i = 0; i < _headers.Length; i++) Columns[i].HeaderText = _headers[i];
         }
         for (int col = 0; col < _headers.Length; col++)
         {
-            bool numeric = rows.Count > 0;
-            foreach (var r in rows.Take(50))
-            {
-                if (col >= r.Length) continue;
-                var v = r[col].Replace("%", "").Replace("pct", "", StringComparison.OrdinalIgnoreCase).Trim();
-                if (v.Length == 0 || !double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-                {
-                    numeric = false;
-                    break;
-                }
-            }
-            Columns[col].DefaultCellStyle.Alignment = numeric ? DataGridViewContentAlignment.MiddleRight : DataGridViewContentAlignment.MiddleLeft;
+            int maxLen = _headers[col].Length;
+            foreach (var r in _rows.Take(200))
+                if (col < r.Length) maxLen = Math.Max(maxLen, r[col].Length);
+            Columns[col].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            Columns[col].DefaultCellStyle.Font = col == 0 ? UiTokens.TableStrong : UiTokens.Body;
+            Columns[col].FillWeight = Math.Clamp(maxLen * 7.5f + 36f, 70f, 320f);
         }
-        RowCount = _rows.Count;
+        _suppressRowEvent = true;
+        try
+        {
+            RowCount = _rows.Count;
+            ClearSelection();
+        }
+        finally { _suppressRowEvent = false; }
         Invalidate();
+    }
+
+    public void SetEmptyState(string title, string detail)
+    {
+        title ??= "";
+        detail ??= "";
+        if (_emptyTitle == title && _emptyDetail == detail) return;
+        _emptyTitle = title;
+        _emptyDetail = detail;
+        AccessibleDescription = string.IsNullOrEmpty(title) ? "" : (string.IsNullOrEmpty(detail) ? title : title + ". " + detail);
+        if (_rows.Count == 0) Invalidate();
+    }
+
+    public void SelectFirstColumnValue(string value)
+    {
+        if (_rows.Count == 0 || RowCount == 0) return;
+        int pick = 0;
+        if (!string.IsNullOrEmpty(value))
+            for (int i = 0; i < _rows.Count; i++)
+                if (_rows[i].Length > 0 && _rows[i][0] == value) { pick = i; break; }
+        _suppressRowEvent = true;
+        try
+        {
+            ClearSelection();
+            var row = Rows[Math.Min(pick, RowCount - 1)];
+            row.Selected = true;
+            CurrentCell = row.Cells[0];
+        }
+        finally { _suppressRowEvent = false; }
+    }
+
+    public string? CurrentFirstCell()
+    {
+        var row = CurrentRow;
+        if (row is null) return null;
+        int idx = row.Index;
+        return idx >= 0 && idx < _rows.Count && _rows[idx].Length > 0 ? _rows[idx][0] : null;
+    }
+
+    protected override void OnSelectionChanged(EventArgs e)
+    {
+        base.OnSelectionChanged(e);
+        if (_suppressRowEvent) return;
+        var key = CurrentFirstCell();
+        if (!string.IsNullOrEmpty(key)) RowActivated?.Invoke(key);
     }
 
     private void OnCellValueNeeded(object? sender, DataGridViewCellValueEventArgs e)
@@ -90,137 +174,223 @@ public sealed class BufferedGrid : DataGridView
         e.Value = e.ColumnIndex < row.Length ? row[e.ColumnIndex] : "";
     }
 
+    private void SetHoverRow(int rowIndex)
+    {
+        if (rowIndex < 0 || rowIndex >= RowCount) rowIndex = -1;
+        if (rowIndex == _hoverRow) return;
+        int old = _hoverRow;
+        _hoverRow = rowIndex;
+        if (old >= 0 && old < RowCount) Rows[old].DefaultCellStyle.BackColor = Color.Empty;
+        if (_hoverRow >= 0) Rows[_hoverRow].DefaultCellStyle.BackColor = UiTokens.RowHover;
+    }
+
+    private void OnCellMouseEnter(object? sender, DataGridViewCellEventArgs e) => SetHoverRow(e.RowIndex);
+
+    private void OnCellMouseLeave(object? sender, DataGridViewCellEventArgs e) => SetHoverRow(-1);
+
+    private List<(DataGridViewColumn Column, int Left, int Width)> DisplayOrder()
+    {
+        var cols = Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).OrderBy(c => c.DisplayIndex).ToList();
+        var list = new List<(DataGridViewColumn, int, int)>();
+        int x = 0;
+        foreach (var c in cols) { list.Add((c, x, c.Width)); x += c.Width; }
+        return list;
+    }
+
+    private bool ColumnEdge(int columnIndex, int x)
+    {
+        foreach (var (col, left, width) in DisplayOrder())
+            if (col.Index == columnIndex) return x <= left + 3 || x >= left + width - 3;
+        return false;
+    }
+
+    private void OnGridMouseDown(object? sender, MouseEventArgs e)
+    {
+        ResetDrag();
+        ResetRowDrag();
+        if (e.Button != MouseButtons.Left) return;
+        var hit = HitTest(e.X, e.Y);
+        if (hit.Type == DataGridViewHitTestType.ColumnHeader && hit.ColumnIndex >= 0)
+        {
+            if (ColumnEdge(hit.ColumnIndex, e.X)) return;
+            _dragArmed = true;
+            _dragColumn = hit.ColumnIndex;
+            _dragStartX = e.X;
+            return;
+        }
+        if (hit.Type == DataGridViewHitTestType.Cell && hit.RowIndex >= 0)
+        {
+            _rowDragArmed = true;
+            _rowDragFrom = hit.RowIndex;
+            _rowDragStartY = e.Y;
+        }
+    }
+
+    private void OnGridMouseMove(object? sender, MouseEventArgs e)
+    {
+        if (_dragArmed && _dragColumn >= 0 && e.Button == MouseButtons.Left)
+        {
+            if (!_draggingColumn && Math.Abs(e.X - _dragStartX) > 6) _draggingColumn = true;
+            if (_draggingColumn)
+            {
+                _dropGuideX = DropGuideX(e.X);
+                Cursor = Cursors.SizeWE;
+                Invalidate();
+            }
+            return;
+        }
+        if (_rowDragArmed && _rowDragFrom >= 0 && e.Button == MouseButtons.Left)
+        {
+            if (!_draggingRow && Math.Abs(e.Y - _rowDragStartY) > 6) _draggingRow = true;
+            if (_draggingRow)
+            {
+                _rowDropIndex = RowInsertAt(e.Y);
+                Cursor = Cursors.SizeNS;
+                Invalidate();
+            }
+            return;
+        }
+        if ((_dragArmed || _rowDragArmed) && e.Button != MouseButtons.Left)
+        {
+            ResetDrag();
+            ResetRowDrag();
+            return;
+        }
+        var hit = HitTest(e.X, e.Y);
+        Cursor = hit.Type == DataGridViewHitTestType.ColumnHeader && !ColumnEdge(hit.ColumnIndex, e.X) ? Cursors.Hand : Cursors.Default;
+    }
+
+    private int DropGuideX(int x)
+    {
+        var order = DisplayOrder();
+        foreach (var (_, left, width) in order)
+            if (x < left + width / 2) return left;
+        return order.Count > 0 ? order[^1].Left + order[^1].Width : 0;
+    }
+
+    private int RowInsertAt(int y)
+    {
+        if (RowCount == 0) return 0;
+        for (int i = 0; i < RowCount; i++)
+        {
+            var rect = GetRowDisplayRectangle(i, true);
+            if (rect.Height <= 0) continue;
+            if (y < rect.Top + rect.Height / 2) return i;
+        }
+        return RowCount;
+    }
+
+    private void MoveDraggedColumn(int x)
+    {
+        if (_dragColumn < 0 || _dragColumn >= Columns.Count) return;
+        var order = DisplayOrder();
+        var dragged = Columns[_dragColumn];
+        int insert = 0;
+        foreach (var (_, left, width) in order)
+            if (x >= left + width / 2) insert++;
+        var cols = order.Select(t => t.Column).ToList();
+        int from = cols.IndexOf(dragged);
+        if (from < 0) return;
+        cols.RemoveAt(from);
+        if (insert > from) insert--;
+        insert = Math.Clamp(insert, 0, cols.Count);
+        cols.Insert(insert, dragged);
+        for (int i = 0; i < cols.Count; i++) cols[i].DisplayIndex = i;
+    }
+
+    private void MoveDraggedRow(int insert)
+    {
+        if (_rowDragFrom < 0 || _rowDragFrom >= _rows.Count) return;
+        int from = _rowDragFrom;
+        int target = insert > from ? insert - 1 : insert;
+        target = Math.Clamp(target, 0, _rows.Count - 1);
+        if (target == from) return;
+        var row = _rows[from];
+        _rows.RemoveAt(from);
+        _rows.Insert(target, row);
+        SelectFirstColumnValue(row.Length > 0 ? row[0] : "");
+        Invalidate();
+    }
+
+    private void ResetDrag()
+    {
+        _dragArmed = false;
+        _draggingColumn = false;
+        _dragColumn = -1;
+        _dropGuideX = -1;
+        Cursor = Cursors.Default;
+    }
+
+    private void ResetRowDrag()
+    {
+        _rowDragArmed = false;
+        _draggingRow = false;
+        _rowDragFrom = -1;
+        _rowDropIndex = -1;
+        Cursor = Cursors.Default;
+    }
+
+    private void OnGridMouseUp(object? sender, MouseEventArgs e)
+    {
+        if (_draggingColumn && _dragColumn >= 0 && _dragColumn < Columns.Count)
+            MoveDraggedColumn(e.X);
+        else if (_draggingRow && _rowDropIndex >= 0)
+            MoveDraggedRow(_rowDropIndex);
+        ResetDrag();
+        ResetRowDrag();
+        Invalidate();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var sw = Stopwatch.StartNew();
         base.OnPaint(e);
-        sw.Stop();
-        _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
-    }
-}
-
-public sealed class HeatmapControl : Control
-{
-    private List<(int R, int C, double Value, double Norm)> _cells = new();
-    private int _rows, _cols;
-    private readonly PaintBudgetTracker _paintTracker = new();
-
-    public HeatmapControl()
-    {
-        DoubleBuffered = true;
-        BackColor = UiTokens.Surface;
-        Font = UiTokens.Body;
-    }
-
-    public double PaintP95 => _paintTracker.P95();
-
-    public void SetCells(JsonArray? cells)
-    {
-        var list = new List<(int, int, double, double)>();
-        int mr = 0, mc = 0;
-        if (cells is not null)
+        if (ColumnHeadersVisible)
         {
-            foreach (var item in cells)
+            int y = ColumnHeadersHeight - 1;
+            using var rule = new Pen(UiTokens.Rule, 1f);
+            using var accent = new Pen(UiTokens.Accent, 2f);
+            e.Graphics.DrawLine(rule, 0, y, Width, y);
+            if (Columns.Count > 0)
             {
-                if (item is not JsonArray a || a.Count < 4) continue;
-                int r = a[0]?.GetValue<int>() ?? 0, c = a[1]?.GetValue<int>() ?? 0;
-                double v = a[2]?.GetValue<double>() ?? 0, n = a[3]?.GetValue<double>() ?? 0;
-                list.Add((r, c, v, Math.Clamp(n, 0, 1)));
-                mr = Math.Max(mr, r + 1);
-                mc = Math.Max(mc, c + 1);
+                int firstWidth = Columns.Cast<DataGridViewColumn>().Where(c => c.Visible).OrderBy(c => c.DisplayIndex).Select(c => c.Width).DefaultIfEmpty(0).First();
+                e.Graphics.DrawLine(accent, 0, y, Math.Min(Width, firstWidth), y);
             }
         }
-        _cells = list;
-        _rows = Math.Max(1, mr);
-        _cols = Math.Max(1, mc);
-        Invalidate();
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var sw = Stopwatch.StartNew();
-        base.OnPaint(e);
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.None;
-        using var bg = new SolidBrush(UiTokens.Surface);
-        g.FillRectangle(bg, ClientRectangle);
-        float cw = Math.Max(2f, (Width - 4f) / _cols);
-        float ch = Math.Max(2f, (Height - 4f) / _rows);
-        foreach (var (r, c, _, n) in _cells)
+        if (_rows.Count == 0 && !string.IsNullOrEmpty(_emptyTitle))
         {
-            Color col = UiTokens.Blend(UiTokens.Surface, UiTokens.Accent, n);
-            using var brush = new SolidBrush(col);
-            g.FillRectangle(brush, 2 + c * cw, 2 + r * ch, Math.Max(1f, cw - 1f), Math.Max(1f, ch - 1f));
+            var area = new Rectangle(12, ColumnHeadersHeight + 4, Math.Max(20, Width - 24), Math.Max(20, Height - ColumnHeadersHeight - 8));
+            int midY = area.Top + Math.Max(0, area.Height / 2 - 44);
+            TextRenderer.DrawText(e.Graphics, _emptyTitle, UiTokens.TableStrong, new Rectangle(area.Left, midY, area.Width, 28),
+                UiTokens.Ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            if (!string.IsNullOrEmpty(_emptyDetail))
+                TextRenderer.DrawText(e.Graphics, _emptyDetail, UiTokens.Body, new Rectangle(area.Left + 40, midY + 30, Math.Max(40, area.Width - 80), 72),
+                    UiTokens.Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+        }
+        if (_draggingColumn && _dropGuideX >= 0)
+        {
+            using var guide = new Pen(UiTokens.Accent, 3f);
+            e.Graphics.DrawLine(guide, _dropGuideX, 2, _dropGuideX, ColumnHeadersHeight - 2);
+        }
+        if (_draggingRow && _rowDropIndex >= 0 && RowCount > 0)
+        {
+            float y;
+            if (_rowDropIndex >= RowCount)
+            {
+                var last = GetRowDisplayRectangle(RowCount - 1, true);
+                y = last.Bottom;
+            }
+            else
+            {
+                var rect = GetRowDisplayRectangle(_rowDropIndex, true);
+                y = rect.Top;
+            }
+            using var guide = new Pen(UiTokens.Accent, 3f);
+            e.Graphics.DrawLine(guide, 2, y, Width - 2, y);
         }
         sw.Stop();
-        _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
-    }
-
-}
-
-public sealed class PolylineControl : Control
-{
-    private List<List<PointF>> _series = new();
-    private readonly PaintBudgetTracker _paintTracker = new();
-
-    public PolylineControl()
-    {
-        DoubleBuffered = true;
-        BackColor = UiTokens.Surface;
-        Font = UiTokens.Body;
-    }
-
-    public double PaintP95 => _paintTracker.P95();
-
-    public void SetPolylines(IEnumerable<JsonArray?> polylines)
-    {
-        var raw = new List<List<(double X, double Y)>>();
-        foreach (var poly in polylines)
-        {
-            var pts = new List<(double, double)>();
-            if (poly is not null)
-                foreach (var item in poly)
-                    if (item is JsonArray a && a.Count >= 2)
-                        pts.Add((a[0]?.GetValue<double>() ?? 0, a[1]?.GetValue<double>() ?? 0));
-            if (pts.Count >= 2) raw.Add(pts);
-        }
-        var all = raw.SelectMany(p => p).ToList();
-        var series = new List<List<PointF>>();
-        if (all.Count > 0)
-        {
-            double xmin = all.Min(p => p.Item1), xmax = all.Max(p => p.Item1);
-            double ymin = all.Min(p => p.Item2), ymax = all.Max(p => p.Item2);
-            double dx = Math.Max(xmax - xmin, 1e-9), dy = Math.Max(ymax - ymin, 1e-9);
-            foreach (var line in raw)
-                series.Add(line.Select(p => new PointF((float)((p.Item1 - xmin) / dx), (float)((p.Item2 - ymin) / dy))).ToList());
-        }
-        _series = series;
-        Invalidate();
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var sw = Stopwatch.StartNew();
-        base.OnPaint(e);
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var bg = new SolidBrush(UiTokens.Surface);
-        g.FillRectangle(bg, ClientRectangle);
-        using var gridPen = new Pen(UiTokens.Rule, 1f);
-        for (int i = 1; i <= 3; i++)
-        {
-            float y = Height * i / 4f;
-            g.DrawLine(gridPen, 6, y, Math.Max(8, Width - 8), y);
-        }
-        for (int i = 0; i < _series.Count; i++)
-        {
-            var col = UiTokens.SeriesPalette[i % UiTokens.SeriesPalette.Length];
-            using var pen = new Pen(col, 2f);
-            var scaled = _series[i].Select(p => new PointF(8 + p.X * Math.Max(10, Width - 16), Height - 8 - p.Y * Math.Max(10, Height - 16))).ToArray();
-            if (scaled.Length >= 2) g.DrawLines(pen, scaled);
-        }
-        sw.Stop();
-        _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
+        // First paints include JIT and GDI warm-up; record steady-state repaint time only.
+        if (++_paintCount > 2) _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
     }
 }
 

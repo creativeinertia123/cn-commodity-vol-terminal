@@ -145,7 +145,8 @@ class SourceRouter:
             "session_fallback": cfg.get("session_window"), "include_tq_greeks": True,
         }
         t0 = time.perf_counter()
-        res = self._run_pool(worker_fetch_chain, [payload], timeout_s=32.0)[0]
+        # Illiquid products can wait the full quote window plus settlement/greek queries inside the worker.
+        res = self._run_pool(worker_fetch_chain, [payload], timeout_s=120.0)[0]
         duration_ms = (time.perf_counter() - t0) * 1000.0
         if isinstance(res, Exception):
             res = {"ok": False, "error": f"{type(res).__name__}: {str(res)[:240]}",

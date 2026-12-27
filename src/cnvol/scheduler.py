@@ -4,7 +4,7 @@ from datetime import datetime, time
 from pathlib import Path
 from typing import Any
 
-from .util import ROOT, TZ_SHANGHAI, atomic_write_json, iso_now, load_json, to_iso
+from .util import ROOT, TZ_SHANGHAI, append_jsonl, atomic_write_json, iso_now, load_json, to_iso
 
 
 class SchedulerEngine:
@@ -22,6 +22,10 @@ class SchedulerEngine:
         local = now.astimezone(TZ_SHANGHAI)
         due = []
         for p in self.service.effective_watchlist():
+            # Dropdown selections for unverified lifecycles stay saved in watchlist_user.confirmed
+            # but are never scheduled until a verified product lifecycle exists in products.json.
+            if p not in self.service.products:
+                continue
             cfg = self.service.products[p]
             win = self.service.calendar.active_window(local, cfg)
             # 23:15 settlement refresh when exchange official EOD is expected published.
@@ -50,7 +54,12 @@ class SchedulerEngine:
         now = now or datetime.now(TZ_SHANGHAI)
         out = []
         for item in self.due_products(now, force=force):
-            r = self.service.run_product(item["product"], as_of=now, mode=("live" if item["reason"] == "session_window" else "eod"))
+            try:
+                r = self.service.run_product(item["product"], as_of=now, mode=("live" if item["reason"] == "session_window" else "eod"))
+            except Exception as exc:
+                append_jsonl(self.service.state_dir / "scheduler_errors.jsonl",
+                             {"at": iso_now(), "product": item["product"], "error": f"{type(exc).__name__}: {str(exc)[:240]}"})
+                continue
             self.mark_done(item, now)
             out.append({"product": item["product"], "ok": r["ok"], "run_id": r["run_id"]})
         return out
@@ -64,10 +73,26 @@ class SchedulerEngine:
             if item.get("status") != "queued":
                 continue
             from .util import parse_ts
+            prod = item.get("product")
+            cfg = self.service.products.get(prod)
+            if cfg is None:
+                item["status"] = "blocked"
+                item["reason_code"] = "PRODUCT_LIFECYCLE_NOT_CONFIGURED"
+                item["completed_at"] = to_iso(now)
+                changed = True
+                done.append(item)
+                continue
             if now >= parse_ts(item["next_session_open"]):
-                cfg = self.service.products[item["product"]]
                 if self.service.calendar.active_window(now, cfg)["open"]:
-                    r = self.service.run_product(item["product"], as_of=now, mode="live", ad_hoc=True)
+                    try:
+                        r = self.service.run_product(prod, as_of=now, mode="live", ad_hoc=True)
+                    except Exception as exc:
+                        item["status"] = "failed"
+                        item["error"] = f"{type(exc).__name__}: {str(exc)[:200]}"
+                        item["completed_at"] = to_iso(now)
+                        changed = True
+                        done.append(item)
+                        continue
                     item["status"] = "completed" if r["ok"] else "failed"
                     item["completed_at"] = to_iso(now)
                     item["run_id"] = r["run_id"]

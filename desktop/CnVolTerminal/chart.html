@@ -1,0 +1,194 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #fbfaf7; }
+  #root { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .plot { width: 100%; flex: 1 1 0; min-height: 0; }
+</style>
+<script src="plotly.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script>
+var FONT = { family: "Calibri, Segoe UI, sans-serif", size: 11 };
+
+function ensureDiv(id, flex) {
+  var el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement("div");
+    el.id = id;
+    el.className = "plot";
+    el.style.flex = flex;
+    document.getElementById("root").appendChild(el);
+  }
+  return el;
+}
+
+function baseLayout(col, margin) {
+  return {
+    paper_bgcolor: col.surface,
+    plot_bgcolor: col.surface,
+    font: { family: FONT.family, size: FONT.size, color: col.ink },
+    margin: margin,
+    showlegend: true,
+    legend: { orientation: "h", x: 0, y: 1.16, xanchor: "left", yanchor: "top", font: { size: 10, color: col.muted }, bgcolor: "rgba(0,0,0,0)" },
+    hovermode: "closest",
+    hoverlabel: { bgcolor: col.surface, bordercolor: col.grid, font: { family: FONT.family, size: 11, color: col.ink } }
+  };
+}
+
+var AXIS_COLOR = "#000000";
+
+function axis(title, col, extra) {
+  var a = {
+    title: { text: title, font: { size: 11, color: AXIS_COLOR } },
+    gridcolor: col.grid,
+    zeroline: false,
+    linecolor: AXIS_COLOR,
+    tickfont: { size: 10, color: AXIS_COLOR },
+    automargin: true
+  };
+  if (extra) for (var k in extra) a[k] = extra[k];
+  return a;
+}
+
+function renderVol(p, col) {
+  var smileEl = ensureDiv("smile", "1.15 1 0");
+  var heatEl = ensureDiv("surface", "1 1 0");
+  var slices = p.slices || [];
+  var selected = p.selected || "";
+  var selIdx = -1;
+  for (var i = 0; i < slices.length; i++) if (slices[i].expiry === selected) selIdx = i;
+
+  var traces = [];
+  for (var i = 0; i < slices.length; i++) {
+    if (i === selIdx) continue;
+    var s = slices[i];
+    traces.push({
+      x: s.strikes || [], y: s.ivs || [], type: "scatter", mode: "lines",
+      name: s.expiry + " " + s.model,
+      line: { color: col.series[i % col.series.length], width: 1.4 },
+      opacity: 0.55,
+      hovertemplate: s.expiry + "<br>Strike %{x:.1f}<br>IV %{y:.2f}%<extra></extra>"
+    });
+  }
+  if (selIdx >= 0) {
+    var ss = slices[selIdx];
+    traces.push({
+      x: ss.strikes || [], y: ss.ivs || [], type: "scatter", mode: "lines+markers",
+      name: ss.expiry + " " + ss.model + " (selected)",
+      line: { color: col.accent, width: 3.2 },
+      marker: { size: 4, color: col.accent },
+      hovertemplate: ss.expiry + "<br>Strike %{x:.1f}<br>IV %{y:.2f}%<extra></extra>"
+    });
+  }
+  if (slices.length === 0) {
+    traces.push({ x: [], y: [], type: "scatter", mode: "lines", showlegend: false });
+  }
+  var smileLayout = baseLayout(col, { l: 56, r: 16, t: 26, b: 38 });
+  smileLayout.xaxis = axis("Strike", col);
+  smileLayout.yaxis = axis("Implied vol (%)", col);
+  Plotly.react(smileEl, traces, smileLayout, { displayModeBar: false, responsive: true });
+
+  var heat = p.heat || { x: [], y: [], z: [] };
+  var heatTraces = heat.y && heat.y.length ? [{
+    x: heat.x, y: heat.y, z: heat.z, type: "heatmap",
+    colorscale: "Viridis",
+    colorbar: {
+      thickness: 10, len: 0.92, outlinewidth: 0, tickfont: { size: 10, color: AXIS_COLOR },
+      title: { text: "IV %", side: "right", font: { size: 10, color: AXIS_COLOR } }
+    },
+    hovertemplate: "Expiry %{y}<br>Moneyness K/F %{x:.2f}<br>IV %{z:.2f}%<extra></extra>",
+    zsmooth: false
+  }] : [{ x: [], y: [], z: [], type: "heatmap", showscale: false }];
+  var heatLayout = baseLayout(col, { l: 72, r: 82, t: 8, b: 38 });
+  heatLayout.showlegend = false;
+  heatLayout.xaxis = axis("Moneyness K/F", col);
+  heatLayout.yaxis = axis("Expiry", col, { type: "category" });
+  heatLayout.shapes = [];
+  if (selIdx >= 0 && heat.y && heat.y.length) {
+    heatLayout.shapes.push({
+      type: "rect", xref: "paper", x0: 0, x1: 1, yref: "y",
+      y0: selIdx - 0.5, y1: selIdx + 0.5,
+      line: { color: col.accent, width: 2.5 }, fillcolor: "rgba(0,0,0,0)"
+    });
+  }
+  Plotly.react(heatEl, heatTraces, heatLayout, { displayModeBar: false, responsive: true });
+}
+
+function renderSkew(p, col) {
+  var el = ensureDiv("skew", "1 1 0");
+  var pts = (p.term_points || []).slice();
+  pts.sort(function (a, b) {
+    var ta = a.tenor_days == null ? 0 : a.tenor_days;
+    var tb = b.tenor_days == null ? 0 : b.tenor_days;
+    return ta - tb;
+  });
+  var xs = pts.map(function (x) { return x.expiry; });
+  var xsShort = pts.map(function (x) { return String(x.expiry || "").slice(5); });
+  var skewY = pts.map(function (x) { return x.skew_vol_pts; });
+  var ivY = pts.map(function (x) { return x.atm_iv == null ? null : x.atm_iv * 100.0; });
+  var selected = p.selected || "";
+  var traces = [
+    {
+      x: xs, y: skewY, type: "scatter", mode: "lines+markers", name: "Skew 10pct wing (vol pts)",
+      line: { color: col.accent, width: 2.4 }, marker: { size: 6, color: col.accent },
+      hovertemplate: "%{x}<br>Skew %{y:.2f} vol pts<extra></extra>"
+    },
+    {
+      x: xs, y: ivY, type: "scatter", mode: "lines+markers", name: "ATM IV (%)", yaxis: "y2",
+      line: { color: col.series[2 % col.series.length], width: 1.6, dash: "dot" }, marker: { size: 5, color: col.series[2 % col.series.length] },
+      hovertemplate: "%{x}<br>ATM IV %{y:.2f}%<extra></extra>"
+    }
+  ];
+  var selPoint = null;
+  for (var i = 0; i < pts.length; i++) if (pts[i].expiry === selected) selPoint = pts[i];
+  if (selPoint) {
+    traces.push({
+      x: [selPoint.expiry], y: [selPoint.skew_vol_pts], type: "scatter", mode: "markers",
+      name: "Selected", showlegend: false, hoverinfo: "skip",
+      marker: { size: 14, color: col.accent, line: { color: "#ffffff", width: 2 } }
+    });
+  }
+  if (pts.length === 0) traces.push({ x: [], y: [], type: "scatter", mode: "lines", showlegend: false });
+  var layout = baseLayout(col, { l: 56, r: 60, t: 26, b: 40 });
+  layout.xaxis = axis("Expiry", col, { type: "category", ticktext: xsShort, tickvals: xs });
+  layout.yaxis = axis("Skew (vol pts)", col, { zeroline: true, zerolinecolor: col.grid });
+  layout.yaxis2 = axis("ATM IV (%)", col, { overlaying: "y", side: "right", showgrid: false, zeroline: false });
+  layout.shapes = [];
+  if (selPoint) {
+    layout.shapes.push({
+      type: "line", xref: "x", x0: selPoint.expiry, x1: selPoint.expiry,
+      yref: "paper", y0: 0, y1: 1, line: { color: col.accent, width: 1.2, dash: "dot" }
+    });
+  }
+  Plotly.react(el, traces, layout, { displayModeBar: false, responsive: true });
+}
+
+window.__renderFromJson = function (kind, payloadJson) {
+  var p;
+  try { p = JSON.parse(payloadJson); } catch (e) { return; }
+  var t = p.theme || {};
+  var col = {
+    surface: t.surface || "#fbfaf7",
+    ink: t.ink || "#1f252b",
+    muted: t.muted || "#585f68",
+    grid: t.grid || "#d4cec2",
+    accent: t.accent || "#1f5c8b",
+    series: t.series || ["#1f5c8b", "#4e80a9", "#7ca0c0", "#586c7e", "#92acc2"]
+  };
+  if (kind === "vol") renderVol(p, col);
+  else if (kind === "skew") renderSkew(p, col);
+};
+
+window.addEventListener("resize", function () {
+  var plots = document.querySelectorAll(".plot");
+  for (var i = 0; i < plots.length; i++) {
+    if (plots[i].data) { try { Plotly.Plots.resize(plots[i]); } catch (e) { } }
+  }
+});
+</script>
+</body>
+</html>

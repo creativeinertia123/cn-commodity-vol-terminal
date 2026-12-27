@@ -17,9 +17,14 @@
   <ItemGroup>
     <ProjectReference Include="../src/CnVolProtocol/CnVolProtocol.csproj" />
     <EmbeddedResource Include="rb_icon.ico" LogicalName="CnVolTerminal.rb_icon.ico" />
+    <EmbeddedResource Include="plotly.min.js" LogicalName="CnVolTerminal.plotly.min.js" />
+    <EmbeddedResource Include="chart.html" LogicalName="CnVolTerminal.chart.html" />
     <None Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="guide.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="guide.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="initial_state.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
   </ItemGroup>
 </Project>

@@ -22,18 +22,8 @@ def build_guide(spec: dict[str, Any]) -> dict[str, Any]:
         "guide_version": "1.1.0",
         "panel_spec_hash": spec["content_sha256"],
         "title": "Desk Guide",
-        "workflow": [
-            "Start with Data Health and confirm the TqSdk feed and colour convention before reading numbers",
-            "Open Vol Surface and check model, expiry, ATM IV and stale cycles",
-            "Compare own IV with official IV where present and inspect settlement flags on last-price rows",
-            "Read VRP Panel together with realised volatility vintage and TqSdk own-history sample size",
-            "Read Skew Term to locate call wing versus put wing richness",
-            "Open Spread Desk and confirm at least sixty past observations before using stretch flags",
-            "Review Greeks and scenario shocks; higher-order fields stay experimental regardless of convergence",
-            "Review Structures BSM approximation badge and barrier distances; autocall probability carries standard error",
-            "Use the product dropdown to select any TqSdk listed domestic futures ticker; unverified lifecycles save selection and fail closed",
-            "Use Candidates as research prompts only and escalate before any trade action",
-        ],
+        "guide_text": spec.get("guide_text", []),
+        "workflow": spec.get("workflow", []),
         "panels": spec["panels"],
         "day_one": spec["day_one"],
         "first_week": spec["first_week"],
@@ -43,7 +33,10 @@ def build_guide(spec: dict[str, Any]) -> dict[str, Any]:
 
 
 def _flat_guide_text(guide: dict[str, Any]) -> str:
-    """Level-1 prose lines only: no markdown subheadings, footnotes, endnotes or top notes."""
+    """Trader guide paragraphs when present, otherwise level-1 prose lines only."""
+    guide_text = guide.get("guide_text") or []
+    if guide_text:
+        return "\n\n".join(str(p).strip() for p in guide_text if str(p).strip()) + "\n"
     lines: list[str] = []
 
     def add_list(items: list[Any]) -> None:

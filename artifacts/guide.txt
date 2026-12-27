@@ -1,175 +1,19 @@
-Start with Data Health and confirm the TqSdk feed and colour convention before reading numbers
+This terminal reads the TqSdk option chain for one futures product and fits a volatility surface to it. The dropdown covers all 90 domestic tickers, and every commodity product calibrates through TqSdk: TqSdk supplies each option contract's expiry, multiplier and session times, so picking a ticker such as SM or RI runs the same pipeline as SC. Financial futures from CFFEX stay outside scope.
 
-Open Vol Surface and check model, expiry, ATM IV and stale cycles
+Start on Data Health. Check the source, the vintage and how stale the last cycle is. A red row means that product is not fit to quote from. Amber rows name what is missing, such as indicative prices or thin delta references. Settle the feed question first.
 
-Compare own IV with official IV where present and inspect settlement flags on last-price rows
+Vol Surface is the main working tab. For each expiry it shows tenor days, ATM IV, skew, strike count, fitted model and fit time. Near expiries use SABR, far expiries use SVI, and the seam marks where the blend happens. Compare our ATM IV with the exchange series IV where one exists. Click an expiry row to drive the smile chart and the surface heatmap on the right.
 
-Read VRP Panel together with realised volatility vintage and TqSdk own-history sample size
+VRP Panel compares implied with realised volatility. Read ATM 30, 60 and 90 day IV next to 30 day RV, then check VRP 30D and the own and peer z scores. A z score only means something when the history is long enough, so check the sample size before calling a level rich or cheap.
 
-Read Skew Term to locate call wing versus put wing richness
+Skew Term shows the 25 delta risk reversal, its z score and the term slope, and plots skew against tenor so you can see which wing is paid and whether the curve is steep or flat. A negative RR25 with an upward slope usually means put demand is leading the front end. Clicking a different expiry in Vol Surface moves the selected marker here.
 
-Open Spread Desk and confirm at least sixty past observations before using stretch flags
+Spread Desk lists calendar spreads across futures months. Each row carries the spread, change, z score, stretch flag, curve shape and price basis. Stretch flags need at least 60 past observations, so check the history count first. When price basis reads last instead of settle, the spread came from a last price fallback.
 
-Review Greeks and scenario shocks; higher-order fields stay experimental regardless of convergence
+Greeks shows net delta, gamma, vega, theta and rho for the book, plus scenario shock PnL and an expiry ladder. Higher order Greeks stay experimental regardless of convergence. The Drilldown button shows the reference legs behind the net numbers for an expiry.
 
-Review Structures BSM approximation badge and barrier distances; autocall probability carries standard error
+Structures lists option structures with PV, live PnL, barrier distance, next autocall and autocall probability. They are BSM approximations and the probability carries a standard error, so read the engine badge before trusting a level. Candidates are research prompts from the desk model. Dismiss one with a reason, or take it to a senior before any trade action.
 
-Use the product dropdown to select any TqSdk listed domestic futures ticker; unverified lifecycles save selection and fail closed
+Keys: F1 to F9 switch tabs, Ctrl+K focuses the ticker box, Ctrl+C copies the active table, Ctrl+S saves it as CSV and F5 runs the watchlist. Type a ticker in the top box to filter the dropdown on the left. Drag a tab header or heading grip to reorder tabs, drag a column header to reorder columns, and drag a row to move it up or down. Tab order is remembered.
 
-Use Candidates as research prompts only and escalate before any trade action
-
-Confirm colour convention from settings before reading PnL
-
-Open Data Health and check source and vintage for each product
-
-Check Vol Surface model badges and seam before reading wings
-
-Compare one ATM IV with exchange series IV
-
-Open Guide glossary for any unfamiliar abbreviation
-
-Replay one saved snapshot with the CLI
-
-Compare Greeks bump results with scenario shocks
-
-Inspect Spread Desk history count before using stretch flags
-
-Price one structure in free mode and explain BSM approximation
-
-Shadow-review one candidate trade with a senior without acting
-
-Expiry: Expiry
-
-Tenor Days: Tenor Days
-
-ATM IV: ATM IV
-
-Skew: Skew
-
-Strikes: Strikes
-
-Model: Model
-
-Stale Cycles: Stale Cycles
-
-Fit Ms: Fit Ms
-
-ATM 30D: ATM 30D
-
-ATM 60D: ATM 60D
-
-ATM 90D: ATM 90D
-
-RV 30D: RV 30D
-
-VRP 30D: VRP 30D
-
-Own Z: Own Z
-
-Peer Z: Peer Z
-
-RR 25D: RR 25D
-
-RR Z: RR Z
-
-Term Slope: Term Slope
-
-Term Label: Term Label
-
-Curve Spark: Curve Spark
-
-Near Leg: Near Leg
-
-Far Leg: Far Leg
-
-Spread: Spread
-
-Change D: Change D
-
-Z 20D: Z 20D
-
-Stretch: Stretch
-
-Curve Shape: Curve Shape
-
-Price Basis: Price Basis
-
-Net Delta: Net Delta
-
-Net Gamma: Net Gamma
-
-Vega 1PCT: Vega 1PCT
-
-Theta Day: Theta Day
-
-Rho 1PCT: Rho 1PCT
-
-Scenario: Scenario
-
-Shock PnL: Shock PnL
-
-Cross Check: Cross Check
-
-PV: PV
-
-Live PnL: Live PnL
-
-Barrier Dist: Barrier Dist
-
-Next Autocall: Next Autocall
-
-Days Left: Days Left
-
-Call Prob: Call Prob
-
-Mode: Mode
-
-Preset: Preset
-
-Product: Product
-
-Score Z: Score Z
-
-Rich Wing: Rich Wing
-
-Expression: Expression
-
-State: State
-
-Health: Health
-
-Source: Source
-
-Vintage: Vintage
-
-Age Min: Age Min
-
-Rejects: Rejects
-
-Cycle Ms: Cycle Ms
-
-SABR: Stochastic alpha beta rho four-parameter smile model
-
-SVI: Stochastic volatility inspired five-parameter smile model
-
-ATM: At the money option level
-
-IV: Implied volatility
-
-RV: Realised volatility
-
-VRP: Volatility risk premium ratio IV over RV minus one
-
-SABR Max Days: Tenor boundary in days below which SABR is forced
-
-Model Badge: Model fitted on the expiry slice
-
-Seam Tenor: Boundary location where SABR blends into SVI
-
-Structure: Structure
-
-intern_may_act
-
-observe_and_report_only
-
-triggers
+Escalate on red health, exchange IV or delta checks outside tolerance, a limit-locked chain, a model switch, or barrier and autocall proximity under three percent. The colour convention comes from settings, so check it before reading the sign of any PnL.

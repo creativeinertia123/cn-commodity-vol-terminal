@@ -21,10 +21,15 @@ public static class UiTokens
     public static readonly Color White = Color.FromArgb(255, 255, 255);
     public static readonly Color OkText = Color.FromArgb(27, 122, 75);
     public static readonly Color RiskText = Color.FromArgb(179, 58, 58);
+    public static readonly Color SurfaceAlt = Color.FromArgb(247, 244, 238);  // zebra row
+    public static readonly Color RowHover = Color.FromArgb(240, 243, 246);    // hovered row wash
+    public static readonly Color GridLine = Color.FromArgb(229, 224, 214);    // horizontal table rule
+    public static readonly Color TabHover = Color.FromArgb(241, 238, 231);    // hovered tab wash
 
     public static readonly Font Heading = new Font("Calibri", 14f, FontStyle.Bold, GraphicsUnit.Point);
     public static readonly Font Body = new Font("Calibri", 11f, FontStyle.Regular, GraphicsUnit.Point);
     public static readonly Font TableHead = new Font("Calibri", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
+    public static readonly Font TableStrong = new Font("Calibri", 11f, FontStyle.Bold, GraphicsUnit.Point);
     public static readonly Font ButtonFont = new Font("Calibri", 10.5f, FontStyle.Regular, GraphicsUnit.Point);
 
     public static Color Blend(Color a, Color b, double t)

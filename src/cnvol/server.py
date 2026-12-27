@@ -270,7 +270,7 @@ class EngineHub:
             except Exception:
                 allowed = False
             if res.get("ok") and allowed:
-                rest = [p for p in self.service.effective_watchlist() if p != "SC"]
+                rest = [p for p in self.service.runnable_watchlist() if p != "SC"]
                 if rest:
                     await self._run_blocking(self.service.run_watchlist, rest, "eod", as_of, True)
                     await self.broadcast_diff()

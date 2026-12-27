@@ -13,8 +13,7 @@
         "Skew",
         "Strikes",
         "Model",
-        "Stale Cycles",
-        "Fit Ms"
+        "Fit Time"
       ],
       "guide": {
         "what": "Shows fitted volatility smiles for each listed expiry and the model used on each slice.",
@@ -188,8 +187,8 @@
         "Vintage",
         "Age Min",
         "Rejects",
-        "Fit Ms",
-        "Cycle Ms"
+        "Fit Time",
+        "Cycle Time"
       ],
       "guide": {
         "what": "Shows per-product source, vintage, staleness, rejects and performance against budgets.",
@@ -253,8 +252,6 @@
     "Skew": "Skew",
     "Strikes": "Strikes",
     "Model": "Model",
-    "Stale Cycles": "Stale Cycles",
-    "Fit Ms": "Fit Ms",
     "ATM 30D": "ATM 30D",
     "ATM 60D": "ATM 60D",
     "ATM 90D": "ATM 90D",
@@ -301,7 +298,6 @@
     "Vintage": "Vintage",
     "Age Min": "Age Min",
     "Rejects": "Rejects",
-    "Cycle Ms": "Cycle Ms",
     "SABR": "Stochastic alpha beta rho four-parameter smile model",
     "SVI": "Stochastic volatility inspired five-parameter smile model",
     "ATM": "At the money option level",
@@ -311,7 +307,21 @@
     "SABR Max Days": "Tenor boundary in days below which SABR is forced",
     "Model Badge": "Model fitted on the expiry slice",
     "Seam Tenor": "Boundary location where SABR blends into SVI",
-    "Structure": "Structure"
+    "Structure": "Structure",
+    "Fit Time": "Fit duration of one expiry slice in milliseconds",
+    "Cycle Time": "Full calibration cycle duration in milliseconds"
   },
-  "content_sha256": "bad98398a7558b11c56c32cdeca85db87a6db3bbcbcf76ffc13b6eaad4891224"
+  "content_sha256": "5733deee9720aa2e2b62482a7d5c710d51344e1ac4920ad6f63bdb576539d439",
+  "guide_text": [
+    "This terminal reads the TqSdk option chain for one futures product and fits a volatility surface to it. The dropdown covers all 90 domestic tickers, and every commodity product calibrates through TqSdk: TqSdk supplies each option contract's expiry, multiplier and session times, so picking a ticker such as SM or RI runs the same pipeline as SC. Financial futures from CFFEX stay outside scope.",
+    "Start on Data Health. Check the source, the vintage and how stale the last cycle is. A red row means that product is not fit to quote from. Amber rows name what is missing, such as indicative prices or thin delta references. Settle the feed question first.",
+    "Vol Surface is the main working tab. For each expiry it shows tenor days, ATM IV, skew, strike count, fitted model and fit time. Near expiries use SABR, far expiries use SVI, and the seam marks where the blend happens. Compare our ATM IV with the exchange series IV where one exists. Click an expiry row to drive the smile chart and the surface heatmap on the right.",
+    "VRP Panel compares implied with realised volatility. Read ATM 30, 60 and 90 day IV next to 30 day RV, then check VRP 30D and the own and peer z scores. A z score only means something when the history is long enough, so check the sample size before calling a level rich or cheap.",
+    "Skew Term shows the 25 delta risk reversal, its z score and the term slope, and plots skew against tenor so you can see which wing is paid and whether the curve is steep or flat. A negative RR25 with an upward slope usually means put demand is leading the front end. Clicking a different expiry in Vol Surface moves the selected marker here.",
+    "Spread Desk lists calendar spreads across futures months. Each row carries the spread, change, z score, stretch flag, curve shape and price basis. Stretch flags need at least 60 past observations, so check the history count first. When price basis reads last instead of settle, the spread came from a last price fallback.",
+    "Greeks shows net delta, gamma, vega, theta and rho for the book, plus scenario shock PnL and an expiry ladder. Higher order Greeks stay experimental regardless of convergence. The Drilldown button shows the reference legs behind the net numbers for an expiry.",
+    "Structures lists option structures with PV, live PnL, barrier distance, next autocall and autocall probability. They are BSM approximations and the probability carries a standard error, so read the engine badge before trusting a level. Candidates are research prompts from the desk model. Dismiss one with a reason, or take it to a senior before any trade action.",
+    "Keys: F1 to F9 switch tabs, Ctrl+K focuses the ticker box, Ctrl+C copies the active table, Ctrl+S saves it as CSV and F5 runs the watchlist. Type a ticker in the top box to filter the dropdown on the left. Drag a tab header or heading grip to reorder tabs, drag a column header to reorder columns, and drag a row to move it up or down. Tab order is remembered.",
+    "Escalate on red health, exchange IV or delta checks outside tolerance, a limit-locked chain, a model switch, or barrier and autocall proximity under three percent. The colour convention comes from settings, so check it before reading the sign of any PnL."
+  ]
 }
