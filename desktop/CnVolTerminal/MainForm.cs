@@ -34,6 +34,8 @@ public sealed class MainForm : Form
     private readonly DraggableTabControl _tabs;
     private readonly Dictionary<string, DeskPanelView> _panels = new();
     private readonly Dictionary<string, TabPage> _tabPages = new();
+    private readonly Dictionary<string, (string Title, string[] Headers)> _panelDefs = new();
+    private bool _panelsReady;
     private readonly Dictionary<string, string> _productNotes = new();
     private List<string> _allCodes = new();
     private string _filterText = "";
@@ -119,40 +121,27 @@ public sealed class MainForm : Form
             var tab = new TabPage(title) { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
             _tabs.TabPages.Add(tab);
             _tabPages[id] = tab;
-            _panels[id] = new DeskPanelView(id, title, headers);
-            _panels[id].DismissRequested += OnDismiss;
-            _panels[id].DrilldownRequested += OnDrilldown;
-            _panels[id].ExpiryChanged += OnExpiryChanged;
-            _panels[id].ModelChanged += model => SendModelChange(id, model);
-            tab.Controls.Add(_panels[id]);
-            WireGrip(_panels[id].DragHandle, id);
+            // Panels are built lazily on first selection so cold start only constructs the visible tab.
+            _panelDefs[id] = (title, headers);
             order++;
         }
-        // Desk Guide: sole level-1 heading plus flat level-1 Calibri text (no subheadings, top notes or footnotes).
+        // Desk Guide tab shell only; its text panel is built on first selection.
         var guideTab = new TabPage("Desk Guide") { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
-        var guideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(16, 12, 16, 12) };
-        guideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        guideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var guideHeader = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-        guideHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 24));
-        guideHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var guideGrip = new DragGrip { Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 4, 0) };
-        guideHeader.Controls.Add(guideGrip, 0, 0);
-        guideHeader.Controls.Add(new Label { Text = "Desk Guide", Dock = DockStyle.Fill, Font = UiTokens.Heading, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft }, 1, 0);
-        guideLayout.Controls.Add(guideHeader, 0, 0);
-        guideLayout.Controls.Add(new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body, BorderStyle = BorderStyle.FixedSingle, Text = LoadGuideText() }, 0, 1);
-        guideTab.Controls.Add(guideLayout);
         _tabs.TabPages.Add(guideTab);
         _tabPages["guide"] = guideTab;
-        WireGrip(guideGrip, "guide");
         ApplySavedTabOrder();
 
         Controls.Add(_tabs);
         Controls.Add(topBar);
         _tabs.SelectedIndexChanged += (_, _) =>
         {
+            if (!_panelsReady) return;
             var id = SyncSelectedPanelFromTab();
-            if (id is not null && _panels.TryGetValue(id, out var p)) RefreshCurrentPanel(true);
+            if (id is not null)
+            {
+                EnsurePanel(id);
+                RefreshCurrentPanel(true);
+            }
         };
 
 
@@ -164,6 +153,8 @@ public sealed class MainForm : Form
         _statusTimer.Tick += (_, _) => UpdateStatusBar();
         _statusTimer.Start();
 
+        EnsurePanel("vol");
+        _panelsReady = true;
         _ctorMs = ctorWatch.Elapsed.TotalMilliseconds;
         _ctorEndMs = Program.ColdStopwatch.ElapsedMilliseconds;
         Shown += (_, _) =>
@@ -448,8 +439,44 @@ public sealed class MainForm : Form
         return id;
     }
 
+    private void EnsureGuideTab()
+    {
+        if (!_tabPages.TryGetValue("guide", out var guideTab) || guideTab.Controls.Count > 0) return;
+        var guideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(16, 12, 16, 12) };
+        guideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        guideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var guideHeader = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+        guideHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 24));
+        guideHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var guideGrip = new DragGrip { Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 4, 0) };
+        guideHeader.Controls.Add(guideGrip, 0, 0);
+        guideHeader.Controls.Add(new Label { Text = "Desk Guide", Dock = DockStyle.Fill, Font = UiTokens.Heading, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft }, 1, 0);
+        guideLayout.Controls.Add(guideHeader, 0, 0);
+        guideLayout.Controls.Add(new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body, BorderStyle = BorderStyle.FixedSingle, Text = LoadGuideText() }, 0, 1);
+        guideTab.Controls.Add(guideLayout);
+        WireGrip(guideGrip, "guide");
+    }
+
+    private DeskPanelView? EnsurePanel(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        if (id == "guide") { EnsureGuideTab(); return null; }
+        if (_panels.TryGetValue(id, out var existing)) return existing;
+        if (!_tabPages.TryGetValue(id, out var tab) || !_panelDefs.TryGetValue(id, out var def)) return null;
+        var view = new DeskPanelView(id, def.Title, def.Headers);
+        view.DismissRequested += OnDismiss;
+        view.DrilldownRequested += OnDrilldown;
+        view.ExpiryChanged += OnExpiryChanged;
+        view.ModelChanged += model => SendModelChange(id, model);
+        tab.Controls.Add(view);
+        WireGrip(view.DragHandle, id);
+        _panels[id] = view;
+        return view;
+    }
+
     private void RefreshCurrentPanel(bool force)
     {
+        EnsurePanel(_selectedPanel);
         if (_panels.TryGetValue(_selectedPanel, out var view))
         {
             JsonNode snapshot;
@@ -653,7 +680,13 @@ public sealed class MainForm : Form
 
     private void SwitchPanel(string id)
     {
-        if (_tabPages.TryGetValue(id, out var tab)) { _tabs.SelectedTab = tab; _selectedPanel = id; RefreshCurrentPanel(true); }
+        if (_tabPages.TryGetValue(id, out var tab))
+        {
+            _tabs.SelectedTab = tab;
+            _selectedPanel = id;
+            EnsurePanel(id);
+            RefreshCurrentPanel(true);
+        }
     }
 
     private void SwitchProduct(string product)
