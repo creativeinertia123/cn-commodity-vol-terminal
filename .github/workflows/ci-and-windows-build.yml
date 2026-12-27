@@ -85,7 +85,8 @@ jobs:
         shell: powershell
         run: |
           Invoke-WebRequest -Uri "https://api.nuget.org/v3-flatcontainer/python/3.11.9/python.3.11.9.nupkg" -OutFile python311.nupkg
-          Expand-Archive python311.nupkg -DestinationPath python_pkg -Force
+          Copy-Item python311.nupkg python311.zip
+          Expand-Archive python311.zip -DestinationPath python_pkg -Force
           Copy-Item -Recurse python_pkg/tools build_runtime -Force
           python -m pip install --no-cache-dir --upgrade pip
           python -m pip install --no-cache-dir --target build_runtime/Lib/site-packages --only-binary=:all: --platform win_amd64 --python-version 3.11 --implementation cp --abi cp311 numpy==1.26.4 scipy==1.13.0 pandas==2.2.2 numba==0.59.1 rocket-fft==0.2.5 importlib-metadata==7.1.0 pricelib==1.1.1 pyarrow==17.0.0 websockets==16.0.0 requests tzdata tqsdk==3.10.6
