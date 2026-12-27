@@ -23,6 +23,8 @@ public sealed class MainForm : Form
     private DateTime _lastCacheWrite = DateTime.MinValue;
     private DateTime _lastTelemetrySent = DateTime.MinValue;
     private long _coldStartMs;
+    private double _ctorMs;
+    private long _ctorEndMs;
     private double _lastPushMs;
     private volatile bool _engineConnected;
 
@@ -62,6 +64,7 @@ public sealed class MainForm : Form
         KeyPreview = true;
         StartPosition = FormStartPosition.CenterScreen;
 
+        var ctorWatch = Stopwatch.StartNew();
         var guideRoot = LoadGuideRoot();
         var (initialView, loadMs) = LoadInitialView();
         lock (_viewLock) { _view = initialView; _seq = ReadSeq(initialView); }
@@ -113,7 +116,6 @@ public sealed class MainForm : Form
             var id = ps["id"]?.ToString() ?? $"p{order}";
             var title = ps["title"]?.ToString() ?? id;
             var headers = (ps["labels"] as JsonArray)?.Select(x => x?.ToString() ?? "").ToArray() ?? Array.Empty<string>();
-            if (id == "greeks") headers = headers.Take(5).ToArray();
             var tab = new TabPage(title) { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
             _tabs.TabPages.Add(tab);
             _tabPages[id] = tab;
@@ -121,6 +123,7 @@ public sealed class MainForm : Form
             _panels[id].DismissRequested += OnDismiss;
             _panels[id].DrilldownRequested += OnDrilldown;
             _panels[id].ExpiryChanged += OnExpiryChanged;
+            _panels[id].ModelChanged += model => SendModelChange(id, model);
             tab.Controls.Add(_panels[id]);
             WireGrip(_panels[id].DragHandle, id);
             order++;
@@ -161,12 +164,13 @@ public sealed class MainForm : Form
         _statusTimer.Tick += (_, _) => UpdateStatusBar();
         _statusTimer.Start();
 
+        _ctorMs = ctorWatch.Elapsed.TotalMilliseconds;
+        _ctorEndMs = Program.ColdStopwatch.ElapsedMilliseconds;
         Shown += (_, _) =>
         {
             SyncSelectedPanelFromTab();
             _coldStartMs = Program.ColdStopwatch.ElapsedMilliseconds;
             WriteTelemetry(loadMs);
-            _ = _engineManager.TryStartLocalEngineIfNeededAsync();
             _socket.Start();
             _commandBox.Focus();
             if (Environment.GetEnvironmentVariable("CNVOL_SMOKE_EXIT") == "1")
@@ -281,6 +285,16 @@ public sealed class MainForm : Form
             }
         }
         catch { }
+        // Vol Surface is always the first tab.
+        if (_tabPages.TryGetValue("vol", out var volPage))
+        {
+            int cur = _tabs.TabPages.IndexOf(volPage);
+            if (cur > 0)
+            {
+                _tabs.TabPages.RemoveAt(cur);
+                _tabs.TabPages.Insert(0, volPage);
+            }
+        }
     }
 
     private JsonNode LoadGuideRoot()
@@ -320,7 +334,7 @@ public sealed class MainForm : Form
     private void OnConnectionChanged(bool connected)
     {
         if (connected)
-            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.1.0\",\"panels\":[\"vol\",\"vrp\",\"skew\",\"spread\",\"greeks\",\"structures\",\"candidates\",\"health\"]}");
+            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.2.0\",\"panels\":[\"vol\",\"vrp\",\"skew\",\"spread\",\"greeks\",\"candidates\",\"health\"]}");
         try
         {
             BeginInvoke(() => { _engineConnected = connected; UpdateStatusBar(); });
@@ -371,6 +385,15 @@ public sealed class MainForm : Form
             else if (type == "drilldown" && msg?["rows"] is JsonArray rows)
             {
                 BeginInvoke(() => ShowDrilldown(msg["product"]?.ToString() ?? "", msg["expiry"]?.ToString() ?? "", rows));
+            }
+            else if (type == "model_result")
+            {
+                var res = msg?["result"] as JsonObject;
+                var prod = msg?["product"]?.ToString() ?? _selectedProduct;
+                var model = msg?["model"]?.ToString() ?? "";
+                bool okModel = res?["ok"] is JsonValue okv && okv.TryGetValue<bool>(out var okb) && okb;
+                var note = okModel ? $"Vol model {model} applied." : $"Vol model switch failed: {res?["error"]?.ToString() ?? "unknown error"}";
+                BeginInvoke(() => { _productNotes[prod] = note; UpdateStatusBar(); RefreshCurrentPanel(true); });
             }
             else if (type == "command_ack" && msg?["result"]?["next_session_open"] is not null)
             {
@@ -452,6 +475,14 @@ public sealed class MainForm : Form
         RefreshCurrentPanel(true);
         UpdateStatusBar();
         _ = _socket.SendAsync(JsonSerializer.Serialize(new { type = "registry_select", symbol = product, value = product, action = "select", source }));
+    }
+
+    private void SendModelChange(string panelId, string model)
+    {
+        if (string.IsNullOrEmpty(_selectedProduct)) return;
+        _productNotes[_selectedProduct] = $"Switching vol model to {model}...";
+        UpdateStatusBar();
+        _ = _socket.SendAsync(JsonSerializer.Serialize(new { type = "set_model", product = _selectedProduct, model }));
     }
 
     private void OnExpiryChanged(string expiry)
@@ -589,11 +620,13 @@ public sealed class MainForm : Form
         try
         {
             var p95 = Math.Max(_panels.Values.Where(v => !v.IsDisposed).Select(v => v.PaintP95()).DefaultIfEmpty(0).Max(), _paintTracker.P95());
+            if (p95 <= 0 && _panels.TryGetValue(_selectedPanel, out var active) && !active.IsDisposed)
+                p95 = active.ForceSettlePaint();
             File.WriteAllText(Path.Combine(_cacheDir, "telemetry.json"), JsonSerializer.Serialize(new
             {
-                cold_start_ms = _coldStartMs, initial_load_ms = initialLoadMs, panel_paint_p95_ms = p95,
-                paint_budget_ms = 16, cold_start_budget_ms = 2000, colour_convention = _settings.ColourConvention,
-                font_family = "Calibri"
+                cold_start_ms = _coldStartMs, ctor_ms = Math.Round(_ctorMs, 1), ctor_end_ms = _ctorEndMs, initial_load_ms = Math.Round(initialLoadMs, 1),
+                panel_paint_p95_ms = p95, paint_budget_ms = 16, cold_start_budget_ms = 2000,
+                colour_convention = _settings.ColourConvention, font_family = "Calibri"
             }));
         }
         catch { }
@@ -641,7 +674,7 @@ public sealed class MainForm : Form
         if (keyData == Keys.F5) { _ = _socket.SendAsync("{\"type\":\"command\",\"value\":\"RUN\"}"); return true; }
         if (keyData >= Keys.F1 && keyData <= Keys.F9)
         {
-            string[] ids = { "vol", "vrp", "skew", "spread", "greeks", "structures", "candidates", "health", "guide" };
+            string[] ids = { "vol", "vrp", "skew", "spread", "greeks", "candidates", "health", "guide" };
             SwitchPanel(ids[keyData - Keys.F1]);
             return true;
         }

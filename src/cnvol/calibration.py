@@ -23,9 +23,14 @@ class CalibrationEngine:
         self.budgets = load_json(budgets) if isinstance(budgets, str) else (budgets or load_json(ROOT / "config/budgets.json"))
         self.contract = research_contract or load_json(ROOT / "config/research_contract.json")
 
+    MODELS = ("AUTO", "SABR", "SVI", "FLAT")
+
     def run(self, product: str, snapshot: dict[str, Any], as_of_iso: str, prior_state: dict[str, Any] | None = None,
-            r: float = 0.02, budgets: dict[str, Any] | None = None) -> dict[str, Any]:
+            r: float = 0.02, budgets: dict[str, Any] | None = None, model_choice: str = "AUTO") -> dict[str, Any]:
         budgets = budgets or self.budgets
+        choice = str(model_choice or "AUTO").upper()
+        if choice not in self.MODELS:
+            choice = "AUTO"
         cfg = self.products[product]
         t_start = time.perf_counter()
         rows = list(snapshot.get("rows", []))
@@ -82,12 +87,14 @@ class CalibrationEngine:
             from datetime import date as _date
             tenor_days = float((_date.fromisoformat(exp_iso) - __import__("cnvol.util", fromlist=["parse_ts"]).parse_ts(as_of_iso).date()).days)
             strikes_n = len(Kv)
-            force_sabr = (tenor_days < float(cfg.get("sabr_max_tenor", 55))) or (strikes_n < int(cfg.get("svi_min_strikes", 8)))
+            auto_sabr = (tenor_days < float(cfg.get("sabr_max_tenor", 55))) or (strikes_n < int(cfg.get("svi_min_strikes", 8)))
+            force_sabr = (choice == "SABR") or (choice == "AUTO" and auto_sabr) or (choice == "FLAT")
             fp = chain_fingerprint(Kv, np.array([x["price"] for x in rowsv]), F, float(budgets.get("incremental_price_tol_rel", 0.002))) if strikes_n >= 2 else "empty"
             prior = prior_slices.get(skey)
             max_age = int(budgets.get("max_slice_age_cycles", 6))
             fit_ms = 0.0
-            if prior and prior.get("fingerprint") == fp and strikes_n >= 2 and int(prior.get("staleness_cycles", 0)) + 1 < max_age:
+            same_choice = (prior or {}).get("model_choice", "AUTO") == choice
+            if prior and same_choice and prior.get("fingerprint") == fp and strikes_n >= 2 and int(prior.get("staleness_cycles", 0)) + 1 < max_age:
                 model = prior["model"]
                 params = dict(prior["params"])
                 fit_ms = float(prior.get("last_fit_ms", 0.0))
@@ -98,10 +105,18 @@ class CalibrationEngine:
             else:
                 refit = True
                 staleness = 0
-                if strikes_n < 3:
+                if choice == "FLAT" and strikes_n >= 1:
+                    # Flat Black-Scholes slice: constant IV anchored at the strike closest to the forward.
+                    atm_iv = float(ivv[int(np.argmin(np.abs(Kv - F)))]) if strikes_n else float(np.nanmedian(iv)) if np.any(np.isfinite(iv)) else 0.25
+                    model = "FLAT"
+                    params = {"iv": atm_iv}
+                    rmse = 0.0
+                    extra = {"carry_reason": "FLAT_MODEL_USER_SELECTED"}
+                    fit_ms = 0.0
+                elif strikes_n < 3:
                     # Too few valid roots for multi-parameter fit: constant ATM IV flat slice labelled approximation.
                     atm_iv = float(ivv[0]) if len(ivv) else float(np.nanmedian(iv)) if np.any(np.isfinite(iv)) else 0.25
-                    model = "SABR"
+                    model = "FLAT" if choice == "FLAT" else "SABR"
                     params = {"alpha": atm_iv * F ** 0.5, "beta": 0.5, "rho": 0.0, "nu": 0.05, "flat_fallback": True}
                     rmse = None
                     extra = {"carry_reason": "INSUFFICIENT_STRIKES_FLAT_SLICE"}
@@ -144,7 +159,8 @@ class CalibrationEngine:
                      "model": model, "params": clean_json(params), "n_strikes": strikes_n,
                      "rmse_vol": rmse, "atm_iv": m_mid, "skew_10pct_vol_points": skew,
                      "strike_min": strike_min, "strike_max": strike_max, "fingerprint": fp,
-                     "staleness_cycles": staleness, "refit": refit, "fit_ms": fit_ms, **clean_json(extra)}
+                     "staleness_cycles": staleness, "refit": refit, "fit_ms": fit_ms, "model_choice": choice,
+                     **clean_json(extra)}
             slices_out.append(s_out)
 
         if not slices_out:
@@ -193,7 +209,7 @@ class CalibrationEngine:
                          "r": r, "annual_sessions": annual, "slices": slices_out,
                          "model_badges": [{"expiry": s["expiry"], "tenor_days": round(s["tenor_days"], 2), "model": s["model"]} for s in slices_out],
                          "seam_location": ({"tenor_days": seam_tenor, "left_model": "SABR", "right_model": "SVI"} if seam_tenor is not None else "none"),
-                         "seam_tenor_days": seam_tenor, "surface_grid": blended.to_dict(),
+                         "seam_tenor_days": seam_tenor, "surface_grid": blended.to_dict(), "model_choice": choice,
                          "atm_tenors": atm_tenors, "chart": {"polylines": polylines, "heatmap_rows": heat_rows,
                                                              "heatmap_columns": [round(float(x), 2) for x in moneyness_grid],
                                                              "heatmap_cells": heat_cells},

@@ -22,7 +22,7 @@
   "structure_mc_paths": 8192,
   "structure_seed": 7,
   "ad_hoc_queue_grace_s": 5.0,
-  "worker_processes": 6,
+  "worker_processes": 4,
   "orchestration_threads": 4,
   "autocall_se_target": 0.015,
   "autocall_max_paths": 65536

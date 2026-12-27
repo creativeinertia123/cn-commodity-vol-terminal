@@ -21,7 +21,7 @@ WIRE_VERSION = "1.0.0"
 
 @dataclass
 class ClientSub:
-    panels: set[str] = field(default_factory=lambda: {"vol", "vrp", "skew", "spread", "greeks", "structures", "candidates", "health"})
+    panels: set[str] = field(default_factory=lambda: {"vol", "vrp", "skew", "spread", "greeks", "candidates", "health"})
     products: set[str] | None = None
     seq: int = 0
 
@@ -108,8 +108,8 @@ class EngineHub:
                                   "server_time": iso_now(), "view": view}, ensure_ascii=False))
 
     async def _run_blocking(self, fn, *args, **kwargs):
-        async with self.op_lock:
-            return await asyncio.to_thread(fn, *args, **kwargs)
+        # No global lock: TqSdk work runs concurrently on worker threads; VolTerminalService serialises per product.
+        return await asyncio.to_thread(fn, *args, **kwargs)
 
     async def handle_message(self, ws: Any, msg: dict[str, Any]) -> None:
         sub = self.clients.get(ws)
@@ -185,6 +185,13 @@ class EngineHub:
             await ws.send(json.dumps({"type": "dismiss_ack", "key": key, "ok": ok}))
             await self.broadcast_diff()
             return
+        if mtype == "set_model":
+            prod = str(msg.get("product", "")).upper()
+            model = str(msg.get("model", "AUTO")).upper()
+            res = await self._run_blocking(self.service.set_vol_model, prod, model)
+            await ws.send(json.dumps({"type": "model_result", "product": prod, "model": model, "result": res}, ensure_ascii=False))
+            await self.broadcast_diff()
+            return
         if mtype == "drilldown":
             prod = str(msg.get("product", "")).upper()
             expiry = str(msg.get("expiry", ""))
@@ -233,15 +240,24 @@ class EngineHub:
         finally:
             self.clients.pop(ws, None)
 
+    def _scheduler_tick(self) -> None:
+        try:
+            self.scheduler.run_due()
+            self.scheduler.process_ad_hoc_queue()
+        except Exception as exc:  # noqa: BLE001
+            from .util import append_jsonl
+            append_jsonl(self.service.state_dir / "server_errors.jsonl", {"at": iso_now(), "error": f"scheduler: {type(exc).__name__}: {str(exc)[:240]}"})
+
     async def background_loop(self, run_scheduler: bool = True) -> None:
         last_sched = 0.0
+        sched_task: asyncio.Task | None = None
         while True:
             try:
                 now = __import__("time").monotonic()
                 if run_scheduler and (now - last_sched >= 30.0):
                     last_sched = now
-                    await self._run_blocking(self.scheduler.run_due)
-                    await self._run_blocking(self.scheduler.process_ad_hoc_queue)
+                    if sched_task is None or sched_task.done():
+                        sched_task = asyncio.create_task(asyncio.to_thread(self._scheduler_tick))
                 # Diff check every 1 s so committed state pushes to desktop within the 1 s push budget.
                 await self.broadcast_diff()
             except Exception as exc:
@@ -255,25 +271,23 @@ class EngineHub:
         from .util import TZ_SHANGHAI
         if not (os.environ.get("TQ_AUTH_USER") and os.environ.get("TQ_AUTH_PASSWORD")):
             return
+        # Open the per-worker TqApi sessions up front: TqSdk login costs 15-22 s per process and is paid once.
+        try:
+            warm = await asyncio.to_thread(self.service.router.warm_pool)
+            from .util import atomic_write_json
+            atomic_write_json(self.service.state_dir / "startup_warm_pool.json", {"at": iso_now(), **warm})
+        except Exception as exc:  # noqa: BLE001
+            from .util import append_jsonl
+            append_jsonl(self.service.state_dir / "warmup_errors.jsonl", {"at": iso_now(), "error": f"warm_pool: {type(exc).__name__}: {str(exc)[:200]}"})
         if self.service.state.get("products"):
             return
         try:
             td = self.service.router.latest_completed_trade_date(datetime.now(TZ_SHANGHAI), self.service.calendar)
             from datetime import datetime as _dt
             as_of = _dt.fromisoformat(f"{td.isoformat()}T23:15:00+08:00")
-            res = await self._run_blocking(self.service.run_baseline, as_of, "eod")
+            # Pre-calibrate SC only; other products calibrate on ticker selection so the worker pool stays free.
+            await self._run_blocking(self.service.run_baseline, as_of, "eod")
             await self.broadcast_diff()
-            allowed = False
-            try:
-                self.service.assert_expansion_allowed()
-                allowed = True
-            except Exception:
-                allowed = False
-            if res.get("ok") and allowed:
-                rest = [p for p in self.service.runnable_watchlist() if p != "SC"]
-                if rest:
-                    await self._run_blocking(self.service.run_watchlist, rest, "eod", as_of, True)
-                    await self.broadcast_diff()
         except Exception as exc:
             from .util import append_jsonl
             append_jsonl(self.service.state_dir / "warmup_errors.jsonl", {"at": iso_now(), "error": str(exc)[:240]})

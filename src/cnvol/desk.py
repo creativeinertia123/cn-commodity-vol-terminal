@@ -186,7 +186,7 @@ class DeskEngine:
                 _d_date = parse_ts(d["as_of"]).date()
                 vals = [p[field] for p in peers if p[field] is not None and p.get("as_of") and abs((parse_ts(p["as_of"]) - parse_ts(d["as_of"])).total_seconds()) <= 6 * 3600]
                 mean = float(np.mean(vals)) if len(vals) >= 2 else None
-                sd = float(np.std(vals, ddof=1)) if len(vals) >= 3 else 0.0
+                sd = float(np.std(vals, ddof=1)) if len(vals) >= 2 else 0.0
                 zv = (float(d[field]) - mean) / sd if (mean is not None and sd > 1e-12 and d[field] is not None) else None
                 d.setdefault("peer_z", {})[key] = zv
             d_new["peer_z"]["peer_count"] = len(peers)
@@ -202,27 +202,38 @@ class DeskEngine:
         own = rec.get("own_z") or {}
         peer = rec.get("peer_z") or {}
         vz = own.get("vrp30") if own.get("vrp30") is not None else peer.get("vrp30")
-        iz = own.get("iv30")
+        iz = own.get("iv30") if own.get("iv30") is not None else peer.get("iv30")
         rz = own.get("rr25") if own.get("rr25") is not None else peer.get("rr25")
         tz = own.get("term") if own.get("term") is not None else peer.get("term")
         sz = rec.get("spread_signal_z")
-        # Cross-sectional fallback for IV level uses IV30 relative to peer IV mean when own history short.
-        if iz is None:
-            iz = 0.0 if rec["iv_30"] is not None else None
         high_vrp = vz is not None and vz > 0.5
         low_vrp = vz is not None and vz < -0.5
         high_iv = iz is not None and iz > 0.5
         low_iv = iz is not None and iz < -0.5
         steep_term = tz is not None and tz > 0.5
+        flat_term = tz is not None and tz < -0.5
+        rich_skew = rz is not None and rz > 0.5
+        cheap_skew = rz is not None and rz < -0.5
+        stretched_spread = sz is not None and abs(sz) >= 1.5
         matches = []
-        if high_vrp and low_iv:
-            matches.append("long_calendar")
-        if high_vrp and high_iv:
+        if high_vrp:
             matches.append("short_vega")
-        if low_vrp and low_iv:
+            if low_iv or flat_term:
+                matches.append("long_calendar")
+        if low_vrp:
             matches.append("long_gamma")
-        if low_vrp and high_iv and steep_term:
+        if high_iv and "short_vega" not in matches:
+            matches.append("short_vega")
+        if low_iv and "long_gamma" not in matches:
+            matches.append("long_gamma")
+        if steep_term and "short_calendar" not in matches:
             matches.append("short_calendar")
+        if flat_term and "long_calendar" not in matches:
+            matches.append("long_calendar")
+        if (rich_skew or cheap_skew) and not matches:
+            matches.append("short_vega" if rich_skew else "long_gamma")
+        if stretched_spread and not matches:
+            matches.append("long_calendar" if sz > 0 else "short_calendar")
         active_rows = []
         all_active_names = {x["key"] for x in store.get("active", [])}
         # Normalise or expire previously stored candidates for this product no longer matching.
@@ -242,7 +253,7 @@ class DeskEngine:
             "short_calendar": f"Short rich term wing calendar after steepness review",
         }
         for preset in matches:
-            signal_zs = [abs(x) for x in (vz, rz, sz) if x is not None]
+            signal_zs = [abs(x) for x in (vz, iz, rz, tz, sz) if x is not None]
             score = max(signal_zs) if signal_zs else 0.0
             key = f"{rec['product']}:{preset}"
             existing = next((x for x in store.get("active", []) if x["key"] == key), None)

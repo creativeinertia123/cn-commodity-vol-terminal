@@ -16,6 +16,7 @@ import numpy as np
 from . import ENGINE_VERSION, HARNESS_VERSION, MODEL_VERSION, PROMPT_VERSION, SCHEMA_VERSION
 from .calendar import MarketCalendar
 from .calibration import CalibrationEngine
+from .deltalab import DeltaLabEngine
 from .desk import DeskEngine
 from .greeks import GreeksEngine
 from .master import ContractMaster, TickerValidator
@@ -151,6 +152,13 @@ class VolTerminalService:
         self.greeks = GreeksEngine(self.greeks_cfg)
         self.structures = StructuresEngine(self.structures_cfg, self.budgets, self.products)
         self.desk = DeskEngine(self.products, self.router, self.state_dir)
+        self.deltalab = DeltaLabEngine()
+        self._product_locks: dict[str, threading.RLock] = {}
+        self._locks_guard = threading.Lock()
+        self._last_snapshots: dict[str, dict[str, Any]] = {}
+        self.vol_models_file = self.state_dir / "vol_models.json"
+        loaded_models = load_json(self.vol_models_file, {}) if self.vol_models_file.exists() else {}
+        self.vol_models: dict[str, str] = {str(k).upper(): str(v).upper() for k, v in (loaded_models or {}).items()}
         self.state = load_json(self.state_file, None) if self.state_file.exists() else self._empty_state()
 
     def _empty_state(self) -> dict[str, Any]:
@@ -184,6 +192,12 @@ class VolTerminalService:
         cached = self._desk_seed_cache.get(product)
         if cached and cached[0] == trade_td:
             return cached[1], cached[2]
+        seed_cache_file = self.state_dir / "desk_seed_cache" / f"{product}_{trade_td}.json"
+        if seed_cache_file.exists():
+            disk = load_json(seed_cache_file, {}) or {}
+            if disk.get("records"):
+                self._desk_seed_cache[product] = (trade_td, disk["records"], disk.get("meta") or {})
+                return disk["records"], disk.get("meta") or {}
         exch = self.products[product]["exch"]
         pid_c = product.upper() if exch == "CZCE" else product.lower()
         main_tq = f"KQ.m@{exch}.{pid_c}"
@@ -191,13 +205,19 @@ class VolTerminalService:
             "product": product, "exch": exch, "as_of_iso": as_of_iso, "max_date": trade_td,
             "annual": float(self.products[product]["session_window"].get("annual_sessions", 243)),
             "main_tq_symbol": main_tq, "trading_rows": [{"date": k, "trading": v} for k, v in (self.calendar.trading_flags or {}).items()],
-            "data_length": 200, "tree_steps": 201, "num_partitions": 3,
+            "data_length": 70, "tree_steps": 201, "num_partitions": 4,
         }
         res = self.router.desk_history_seed(payload)
         recs = res.get("records") or []
         meta_seed = {k: res.get(k) for k in ("source", "earliest_tq_date", "latest_tq_date", "worker_pids", "partitions_ok", "partition_errors", "elapsed_ms", "error") if res.get(k) is not None}
         meta_seed["tqsdk_bar_rule"] = "Every seed record uses TqSdk option daily close IV and TqSdk series future close with bar timestamp strictly earlier than as_of"
         self._desk_seed_cache[product] = (trade_td, recs, meta_seed)
+        if recs:
+            try:
+                seed_cache_file.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_json(seed_cache_file, {"product": product, "trade_date": trade_td, "records": recs, "meta": meta_seed})
+            except Exception:
+                pass
         return recs, meta_seed
 
     def effective_watchlist(self) -> list[str]:
@@ -213,8 +233,23 @@ class VolTerminalService:
                "score_threshold": self.research_cfg["rubric"]["pass_score"], "prompt_version": PROMPT_VERSION}
         return validate_task(raw, self.research_cfg)
 
+    def _lock_for(self, product: str) -> threading.RLock:
+        with self._locks_guard:
+            lock = self._product_locks.get(product)
+            if lock is None:
+                lock = threading.RLock()
+                self._product_locks[product] = lock
+            return lock
+
     def run_product(self, product: str, as_of: datetime | None = None, mode: str = "auto",
                     commit: bool = True, ad_hoc: bool = False) -> dict[str, Any]:
+        product = str(product).upper()
+        # Per-product lock only: different products and scheduler ticks run concurrently on separate threads.
+        with self._lock_for(product):
+            return self._run_product_impl(product, as_of, mode, commit, ad_hoc)
+
+    def _run_product_impl(self, product: str, as_of: datetime | None = None, mode: str = "auto",
+                          commit: bool = True, ad_hoc: bool = False) -> dict[str, Any]:
         product = product.upper()
         if product not in self.products:
             raise KeyError(f"Product {product} is not loaded in verified PRODUCTS master")
@@ -254,7 +289,9 @@ class VolTerminalService:
             trace["requested_as_of"] = requested_as_of_iso
             timings["snapshot_ms"] = (time.perf_counter() - t0) * 1000.0
             t0 = time.perf_counter()
-            surface = self.calibration.run(product, snap, as_of_iso, prior_state=prior_surface, budgets=self.budgets)
+            self._last_snapshots[product] = snap
+            surface = self.calibration.run(product, snap, as_of_iso, prior_state=prior_surface, budgets=self.budgets,
+                                           model_choice=self.vol_models.get(product, "AUTO"))
             timings["calibration_ms"] = (time.perf_counter() - t0) * 1000.0
             # Overlap TqSdk historical own-history seed pull with spread/greeks stages on driver threads.
             from concurrent.futures import ThreadPoolExecutor as _TPE
@@ -272,6 +309,9 @@ class VolTerminalService:
             positions = [p for p in self.positions_cfg.get("positions", []) if str(p.get("product", product)).upper() == product]
             greeks = self.greeks.run(product, surface, positions, structures, prior_greeks, r=float(surface.get("r", 0.02)), as_of_iso=as_of_iso, pool=self.pool)
             timings["greeks_ms"] = (time.perf_counter() - t0) * 1000.0
+            t0 = time.perf_counter()
+            hedge = self.deltalab.run(product, surface, self.router, as_of_iso)
+            timings["deltalab_ms"] = (time.perf_counter() - t0) * 1000.0
             t0 = time.perf_counter()
             try:
                 seed_recs, seed_meta = seed_future.result(timeout=75.0)
@@ -343,7 +383,7 @@ class VolTerminalService:
 
             pstate = {"schema_version": SCHEMA_VERSION, "product": product, "as_of": as_of_iso, "run_id": run_id,
                       "decision": task.decision, "surface_state": surface, "spread_state": spread,
-                      "greeks_state": greeks, "structures_state": structures, "desk_state": desk,
+                      "greeks_state": greeks, "hedge_state": hedge, "structures_state": structures, "desk_state": desk,
                       "health": {"level": health_level, "status": _health_word(health_level), "source": s_meta["source"],
                                  "data_vintage": s_meta.get("trade_date"), "price_basis": s_meta.get("price_basis"),
                                  "last_run": as_of_iso, "cycle_ms": cycle_ms, "fit_ms": surface.get("total_fit_and_grid_ms"),
@@ -598,8 +638,48 @@ class VolTerminalService:
             out["message"] = str((result.get("trace") or {}).get("failure_detail") or result.get("error") or "Calibration failed")[:240]
         if nxt:
             out["next_session_open"] = nxt
-            out["message"] = "Calibrated from the last completed session; next-session refresh queued"
+            if result["ok"]:
+                out["message"] = "Calibrated from the last completed session; next-session refresh queued"
+            else:
+                detail = str((result.get("trace") or {}).get("failure_detail") or result.get("error") or "Calibration failed")[:180]
+                out["message"] = f"Calibration failed: {detail}; next-session refresh queued"
         return out
+
+    def set_vol_model(self, product: str, model: str) -> dict[str, Any]:
+        """Choose the slice calibration model for one product and recalibrate from the last TqSdk snapshot."""
+        product = str(product or "").upper()
+        choice = str(model or "AUTO").upper()
+        allowed = list(CalibrationEngine.MODELS)
+        if choice not in allowed:
+            return {"ok": False, "product": product, "model": choice, "error": f"unknown model; allowed {allowed}", "allowed": allowed}
+        if product not in self.products:
+            return {"ok": False, "product": product, "model": choice, "error": f"unknown product {product!r}"}
+        self.vol_models[product] = choice
+        try:
+            atomic_write_json(self.vol_models_file, self.vol_models)
+        except Exception:
+            pass
+        with self._lock_for(product):
+            snap = self._last_snapshots.get(product)
+            prior = copy.deepcopy(self.state["products"].get(product))
+            if snap is not None and prior is not None:
+                try:
+                    surface = self.calibration.run(product, snap, prior.get("as_of") or to_iso(datetime.now(TZ_SHANGHAI)),
+                                                   prior_state=None, budgets=self.budgets, model_choice=choice)
+                    with self._commit_lock:
+                        new_state = copy.deepcopy(self.state)
+                        new_state["products"][product]["surface_state"] = clean_json(surface)
+                        new_state["seq"] = int(new_state.get("seq", 0)) + 1
+                        new_state["updated_at"] = iso_now()
+                        atomic_write_json(self.state_file, new_state)
+                        self.state = new_state
+                    return {"ok": True, "product": product, "model": choice, "status": "recalibrated", "message": f"Vol model {choice} applied to {product}"}
+                except Exception as exc:  # noqa: BLE001
+                    return {"ok": False, "product": product, "model": choice, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+        res = self._run_product_impl(product, None, "auto", True, True)
+        return {"ok": bool(res.get("ok")), "product": product, "model": choice, "run_id": res.get("run_id"),
+                "status": "completed" if res.get("ok") else "failed",
+                "message": str((res.get("trace") or {}).get("failure_detail") or res.get("error") or "")[:200]}
 
 
 def _count_reasons(rows: list[dict[str, Any]]) -> dict[str, int]:
@@ -626,6 +706,12 @@ def build_alerts(products_state: dict[str, dict[str, Any]]) -> list[dict[str, An
     return clean_json(alerts)
 
 
+SKEW_NOTE = ("Skew is computed from the fitted surface. The chart plots each expiry's 10% wing skew: implied volatility at "
+             "a strike 10% above the forward minus implied volatility at a strike 10% below the forward, in vol points. "
+             "RR 25D is the 30-day 25-delta risk reversal: implied volatility of the 25-delta call minus the 25-delta put, "
+             "with the two option strikes chosen where Black forward delta equals plus and minus 0.25.")
+
+
 def _scalar_skew(v: Any) -> Any:
     if isinstance(v, (list, tuple)):
         return v[0] if v else None
@@ -639,30 +725,33 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
         s = st.get("surface_state") or {}
         sp = st.get("spread_state") or {}
         g = st.get("greeks_state") or {}
+        hz = st.get("hedge_state") or {}
         ds = st.get("desk_state") or {}
         h = st.get("health") or {}
-        vol_rows = [[x["expiry"], fmt(x["tenor_days"], 0), fmt(next((sl["atm_iv"] * 100 for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), 0), 2),
-                     fmt(_scalar_skew(next((sl.get("skew_10pct_vol_points") for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), None))),
-                     str(next((sl["n_strikes"] for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), "")),
-                     x["model"],
-                     fmt(next((sl["fit_ms"] for sl in s.get("slices", []) if sl["expiry"] == x["expiry"]), None), 1)] for x in s.get("model_badges", [])]
+        slices_by_exp = {sl["expiry"]: sl for sl in s.get("slices", [])}
+        vol_rows = []
+        for x in s.get("model_badges", []):
+            sl = slices_by_exp.get(x["expiry"], {})
+            vol_rows.append([x["expiry"], fmt(x["tenor_days"], 0), fmt(sl.get("atm_iv", 0) * 100, 2),
+                             fmt(_scalar_skew(sl.get("skew_10pct_vol_points"))), str(sl.get("n_strikes", "")),
+                             x["model"]])
         badges = " ".join(f"{x['model']} Slice{i+1}" for i, x in enumerate(s.get("model_badges", []))) or "No slices"
         seam = s.get("seam_location")
         seam_txt = f"{fmt(seam.get('tenor_days'), 0)} days" if isinstance(seam, dict) else "No SVI seam"
         oz, pz = ds.get("own_z", {}), ds.get("peer_z", {})
         vrp_rows = [[fmt(ds.get("iv_30"), 4), fmt(ds.get("iv_60"), 4), fmt(ds.get("iv_90"), 4), fmt(ds.get("rv_30"), 4),
                      fmt(ds.get("vrp_30"), 3), fmt(oz.get("vrp30"), 2), fmt(pz.get("vrp30"), 2)]]
-        skew_rows = [[fmt(ds.get("rr25"), 2), fmt(oz.get("rr25"), 2), fmt(ds.get("term_slope"), 2), ds.get("term_label") or "", "Curve"]]
+        skew_rows = [[fmt(ds.get("rr25"), 2), fmt(oz.get("rr25"), 2), fmt(ds.get("term_slope"), 2), ds.get("term_label") or ""]]
         spread_rows = [[x["near"], x["far"], fmt(x["spread"]), fmt(x["delta_d"]), fmt(x.get("z_ref")), "Yes" if x.get("stretch") else "No",
                         x.get("curve_shape", ""), x.get("price_basis", "")] for x in sp.get("pairs", [])]
-        net = g.get("net_including_structures") or g.get("net") or {}
-        greeks_rows = [[fmt(net.get("delta")), fmt(net.get("gamma"), 4), fmt(net.get("vega")), fmt(net.get("theta")), fmt(net.get("rho"))]]
-        scenario_rows = [[x["scenario"], fmt(x["pnl"])] for x in g.get("scenarios", [])]
-        struct_rows = [[x.get("name", ""), fmt(x.get("pv")), fmt(x.get("live_vs_entry_pnl")),
-                        fmt((x.get("barrier_proximity_knockin_pct") or 0) * 100.0) + "pct" if x.get("pv") is not None else "",
-                        x.get("next_autocall") or "", str(x.get("autocall_countdown_days") or ""),
-                        (fmt((x.get("autocall_probability") or 0) * 100.0, 1) + "pct") if x.get("autocall_probability") is not None else "",
-                        x.get("engine_badge", "")] for x in st.get("structures_state", [])]
+        hedge_rows = [[str(c) for c in r] for r in (hz.get("summary_rows") or [])]
+        hedge_daily = [[str(c) for c in r] for r in (hz.get("daily_rows") or [])]
+        hedge_chart = hz.get("chart") or {}
+        hedge_context = ""
+        if hz.get("ok"):
+            hedge_context = (f"Short and long ATM {'call'} hedged on TqSdk daily closes {hz.get('entry_date')} to {hz.get('expiry_date')}, "
+                             f"{hz.get('horizon_days')} sessions, strike {fmt(hz.get('strike'))}, IV {fmt((hz.get('implied_vol') or 0) * 100, 1)}%, "
+                             f"realised vol {fmt((hz.get('realised_vol') or 0) * 100, 1)}%")
         cand_rows = [[x.get("preset", "").replace("_", " "), x.get("product", ""), fmt(x.get("score_z")),
                       x.get("rich_wing", ""), x.get("expression", "")[:60], x.get("state", "")] for x in ds.get("candidates", [])]
         age_min = 0.0
@@ -671,21 +760,21 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
         except Exception:
             pass
         products_view[p] = {
-            "vol": {"rows": vol_rows, "badges": badges[:80], "seam": seam_txt, "model_rule": "SABR near SVI far",
+            "vol": {"rows": vol_rows, "badges": badges[:80], "seam": seam_txt, "model_rule": "Auto: SABR near, SVI far",
+                    "model_choice": s.get("model_choice", "AUTO"), "models": list(CalibrationEngine.MODELS),
                     "chart": s.get("chart", {}), "stale_badge": ("Frozen" if h.get("limit_locked") else "Stale" if age_min > 60 else "Current")},
             "vrp": {"rows": vrp_rows},
-            "skew": {"rows": skew_rows, "chart": {
-                "term_polyline": [[i, x["price"]] for i, x in enumerate(sp.get("curve", []))],
+            "skew": {"rows": skew_rows, "note": SKEW_NOTE, "chart": {
                 "term_points": [{"expiry": sl["expiry"], "tenor_days": sl["tenor_days"],
                                  "skew_vol_pts": sl.get("skew_10pct_vol_points"), "atm_iv": sl.get("atm_iv"),
                                  "model": sl.get("model")} for sl in s.get("slices", [])],
-                "futures_curve": [{"contract": x.get("contract"), "price": x.get("price")} for x in sp.get("curve", [])],
                 "term_label": sp.get("term_label") or ""}},
             "spread": {"rows": spread_rows, "term": sp.get("term_label") or "", "roll": ("Roll signal" if sp.get("roll", {}).get("roll_signal") else "No roll")},
-            "greeks": {"rows": greeks_rows, "scenario_rows": scenario_rows, "ladder": g.get("expiry_ladder", []), "experimental": True},
-            "structures": {"rows": struct_rows},
+            "greeks": {"rows": hedge_rows, "daily_rows": hedge_daily, "chart": hedge_chart, "context": hedge_context,
+                       "ok": bool(hz.get("ok")), "engine": hz.get("engine"), "engine_badge": hz.get("engine_badge"),
+                       "error": hz.get("error"), "ladder": g.get("expiry_ladder", [])},
             "candidates": {"rows": cand_rows},
-            "meta": {"as_of": st.get("as_of"), "run_id": st.get("run_id"), "score": st.get("score"), "mode": "Free" if not st.get("structures_state") else st["structures_state"][0].get("engine_badge", "Free")},
+            "meta": {"as_of": st.get("as_of"), "run_id": st.get("run_id"), "score": st.get("score"), "mode": "Free"},
             "health": h,
         }
     # Global candidates and health rows across products, respecting configured label limits on headers.
@@ -699,7 +788,7 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
             return round(max(0.0, (parse_ts(iso_now()) - parse_ts(last_run)).total_seconds() / 60.0), 1) if last_run else 0.0
         except Exception:
             return 0.0
-    health_rows = [[p, (st.get("health") or {}).get("status", ""), (st.get("health") or {}).get("source", "")[:24],
+    health_rows = [[p, (st.get("health") or {}).get("source", "")[:24],
                     (st.get("health") or {}).get("data_vintage") or "", fmt(_age_min((st.get("health") or {}).get("last_run")), 0),
                     str((st.get("health") or {}).get("reject_count", 0)), fmt((st.get("health") or {}).get("fit_ms"), 0),
                     fmt((st.get("health") or {}).get("cycle_ms"), 0)] for p, st in sorted(full_state.get("products", {}).items())]

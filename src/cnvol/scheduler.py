@@ -52,17 +52,29 @@ class SchedulerEngine:
 
     def run_due(self, now: datetime | None = None, force: bool = False) -> list[dict[str, Any]]:
         now = now or datetime.now(TZ_SHANGHAI)
-        out = []
-        for item in self.due_products(now, force=force):
+        due = self.due_products(now, force=force)
+        if not due:
+            return []
+        out: list[dict[str, Any]] = []
+
+        def _run_one(item: dict[str, Any]) -> dict[str, Any]:
             try:
                 r = self.service.run_product(item["product"], as_of=now, mode=("live" if item["reason"] == "session_window" else "eod"))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 append_jsonl(self.service.state_dir / "scheduler_errors.jsonl",
                              {"at": iso_now(), "product": item["product"], "error": f"{type(exc).__name__}: {str(exc)[:240]}"})
-                continue
+                return None
             self.mark_done(item, now)
-            out.append({"product": item["product"], "ok": r["ok"], "run_id": r["run_id"]})
-        return out
+            return {"product": item["product"], "ok": r.get("ok", False), "run_id": r.get("run_id")}
+
+        workers = max(1, min(int(getattr(self.service, "orchestration_threads", 4) or 4), len(due)))
+        if workers > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="sched-due") as tpool:
+                out = list(tpool.map(_run_one, due))
+        else:
+            out = [_run_one(it) for it in due]
+        return [x for x in out if x is not None]
 
     def process_ad_hoc_queue(self, now: datetime | None = None) -> list[dict[str, Any]]:
         now = now or datetime.now(TZ_SHANGHAI)

@@ -222,13 +222,17 @@ def latest_settlement_trade_date(as_of: datetime, is_trading_day) -> date:
     return d
 
 
+_SETTLEMENT_CHUNK = 20
+
+
 def _settlement_map(api: Any, symbols: list[str], td: date, timeout_s: float = 10.0) -> tuple[dict[str, float], list[str]]:
+    """Official settlement lookup; the TqSdk settlement endpoint rejects batches above ~40 symbols."""
     out: dict[str, float] = {}
     errors: list[str] = []
-    std = sorted(set(s for s in symbols if "-MS-" not in s.upper()))
+    std = sorted(set(s for s in symbols if not _is_ms_option(s)))
     compact = td.strftime("%Y%m%d")
-    for i in range(0, len(std), 200):
-        chunk = std[i:i + 200]
+    for i in range(0, len(std), _SETTLEMENT_CHUNK):
+        chunk = std[i:i + _SETTLEMENT_CHUNK]
         try:
             with tq_deadline(api, min(float(timeout_s), 8.0)):
                 df = api.query_symbol_settlement(chunk, days=1, start_dt=td)
@@ -242,251 +246,389 @@ def _settlement_map(api: Any, symbols: list[str], td: date, timeout_s: float = 1
     return out, errors
 
 
-def worker_fetch_chain(payload: dict[str, Any]) -> dict[str, Any]:
-    """Process-worker task: fetch one product's full option chain and futures list via TqSdk."""
-    from tqsdk import TqApi, TqSim
-    t_start = time.perf_counter()
+def worker_warm_session(payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Open (or reuse) this worker process's single TqApi session; TqSdk login costs 15-22 s once per process."""
+    t0 = time.perf_counter()
+    try:
+        with worker_api_session():
+            return {"ok": True, "worker_pid": os.getpid(), "elapsed_ms": (time.perf_counter() - t0) * 1000.0}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "worker_pid": os.getpid(), "error": f"{type(exc).__name__}: {scrub_secret(str(exc))[:160]}",
+                "elapsed_ms": (time.perf_counter() - t0) * 1000.0}
+
+
+def _quote_record(q: Any) -> dict[str, Any]:
+    return {"symbol": str(q.instrument_id), "last": _num(getattr(q, "last_price", None)),
+            "bid": _num(getattr(q, "bid_price1", None)), "ask": _num(getattr(q, "ask_price1", None)),
+            "volume": _num(getattr(q, "volume", None)), "open_interest": _num(getattr(q, "open_interest", None)),
+            "pre_settlement": _num(getattr(q, "pre_settlement", None)),
+            "upper_limit": _num(getattr(q, "upper_limit", None)), "lower_limit": _num(getattr(q, "lower_limit", None)),
+            "settlement": _num(getattr(q, "settlement", None)),
+            "implied_volatility": _num(getattr(q, "implied_volatility", None)),
+            "datetime": getattr(q, "datetime", None)}
+
+
+def worker_chain_discovery(payload: dict[str, Any]) -> dict[str, Any]:
+    """Phase 1 worker task: futures list, futures quotes/meta/settlement and session window."""
+    t0 = time.perf_counter()
     product = str(payload["product"]).upper()
     exch = str(payload["exch"]).upper()
-    as_of = parse_ts(payload["as_of_iso"])
-    as_of_date = as_of.astimezone(TZ_SHANGHAI).date()
+    as_of_date = parse_ts(payload["as_of_iso"]).astimezone(TZ_SHANGHAI).date()
     td = date.fromisoformat(payload["trade_date"])
-    use_intraday = bool(payload.get("use_intraday", False))
-    fallback_cfg = payload.get("session_fallback") or {}
     timings: dict[str, float] = {}
-
     try:
         with worker_api_session() as api:
-            t0 = time.perf_counter()
+            t1 = time.perf_counter()
             pid = tq_pid(product, exch)
-            with tq_deadline(api, 10.0):
+            with tq_deadline(api, 25.0):
                 futs = list(api.query_quotes(ins_class="FUTURE", exchange_id=exch, product_id=pid, expired=False))
             if not futs:
                 alt = pid.upper() if pid.islower() else pid.lower()
-                with tq_deadline(api, 10.0):
+                with tq_deadline(api, 25.0):
                     futs = list(api.query_quotes(ins_class="FUTURE", exchange_id=exch, product_id=alt, expired=False))
             futs = sorted(set(futs), key=lambda s: _series_sort_key(s, as_of_date))
             if not futs:
                 raise RuntimeError(f"TqSdk returned no active futures for {product} on {exch}")
-            timings["futures_query_ms"] = (time.perf_counter() - t0) * 1000.0
+            timings["futures_query_ms"] = (time.perf_counter() - t1) * 1000.0
 
-            t0 = time.perf_counter()
-            option_syms: list[str] = []
-            for f in futs:
-                try:
-                    with tq_deadline(api, 10.0):
-                        option_syms.extend(api.query_options(f, expired=False) or [])
-                except Exception:
-                    continue
-            # Deduplicate preserving order; sort by canonical series and strike later via info.
-            option_syms = list(dict.fromkeys(option_syms))
-            timings["option_discovery_ms"] = (time.perf_counter() - t0) * 1000.0
-
-            t0 = time.perf_counter()
-            with tq_deadline(api, 10.0):
+            t1 = time.perf_counter()
+            with tq_deadline(api, 30.0):
                 fq_list = api.get_quote_list(futs)
-            dl = time.time() + min(10.0, float(payload.get("quote_timeout_s", 15.0)))
+            dl = time.time() + min(4.0, float(payload.get("quote_timeout_s", 15.0)))
             while time.time() < dl and any(not q.datetime for q in fq_list):
                 api.wait_update(deadline=time.time() + 1.0)
-            with tq_deadline(api, 10.0):
+            with tq_deadline(api, 25.0):
                 fmeta_df = api.query_symbol_info(futs)
-            fmeta = {str(r["instrument_id"]): r for r in fmeta_df.to_dict("records")} if len(fmeta_df) else {}
-            timings["futures_quote_ms"] = (time.perf_counter() - t0) * 1000.0
+            fut_meta = [{"instrument_id": str(r["instrument_id"]), "expire_datetime": _num(r.get("expire_datetime")),
+                         "volume_multiple": _num(r.get("volume_multiple"))}
+                        for r in (fmeta_df.to_dict("records") if len(fmeta_df) else [])]
+            timings["futures_quote_ms"] = (time.perf_counter() - t1) * 1000.0
 
-            t0 = time.perf_counter()
-            oq_list: list[Any] = []
-            for i in range(0, len(option_syms), 400):
-                with tq_deadline(api, 10.0):
-                    oq_list.extend(list(api.get_quote_list(option_syms[i:i + 400])))
-            q_timeout = float(payload.get("quote_timeout_s", 15.0))
-            dl = time.time() + q_timeout
-            target_have = int(len(oq_list) * 0.85)
-            while time.time() < dl and sum(1 for q in oq_list if q.datetime) < target_have:
-                api.wait_update(deadline=time.time() + 1.0)
-            timings["option_quote_ms"] = (time.perf_counter() - t0) * 1000.0
-
-            t0 = time.perf_counter()
-            ometa: dict[str, dict[str, Any]] = {}
-            for i in range(0, len(option_syms), 1000):
-                with tq_deadline(api, 10.0):
-                    df = api.query_symbol_info(option_syms[i:i + 1000])
-                for r in df.to_dict("records"):
-                    ometa[str(r["instrument_id"])] = r
-            timings["option_meta_ms"] = (time.perf_counter() - t0) * 1000.0
-
-            t0 = time.perf_counter()
-            settle_map, settle_errors = _settlement_map(api, option_syms, td, timeout_s=10.0)
-            fut_settle_map, fut_settle_errors = _settlement_map(api, futs, td, timeout_s=10.0)
-            timings["settlement_query_ms"] = (time.perf_counter() - t0) * 1000.0
-
-            # Representative ATM-band greek reference for delta validation and missing official IV checks.
-            t0 = time.perf_counter()
-            tq_delta_map: dict[str, float] = {}
-            if payload.get("include_tq_greeks", True):
-                try:
-                    parsed_pre = []
-                    for oq in oq_list:
-                        md = ometa.get(oq.instrument_id)
-                        if md and "-MS-" not in oq.instrument_id.upper():
-                            p0 = parse_tq_option(oq.instrument_id, as_of_date, md)
-                            if p0 and p0["expiry"]:
-                                parsed_pre.append((p0, oq))
-                    by_series: dict[str, list[tuple[dict, Any]]] = {}
-                    for p0, oq in parsed_pre:
-                        by_series.setdefault(p0["series_key"], []).append((p0, oq))
-                    sample_syms: list[str] = []
-                    fut_px_by_underlying = {}
-                    for fq0 in fq_list:
-                        lp = _num(fq0.last_price)
-                        st0 = _num(fq0.pre_settlement)
-                        fut_px_by_underlying[str(fq0.instrument_id)] = lp if lp is not None else st0
-                    for _, arr in sorted(by_series.items()):
-                        clean_arr = [x for x in arr if "-MS-" not in str(x[1].instrument_id).upper()]
-                        u_ref = fut_px_by_underlying.get(str(clean_arr[0][0].get("underlying_tq_symbol", "")), None) if clean_arr else None
-                        for side in ("C", "P"):
-                            side_arr = [x for x in clean_arr if x[0]["option_type"] == side]
-                            ks = [x[0]["strike"] for x in side_arr]
-                            centre = u_ref if (u_ref and u_ref > 0) else (ks[len(ks) // 2] if ks else 0.0)
-                            side_arr.sort(key=lambda x: abs(x[0]["strike"] - centre))
-                            sample_syms.extend(x[1].instrument_id for x in side_arr[:8])
-                    sample_syms = list(dict.fromkeys(sample_syms))[:400]
-                    if sample_syms:
-                        with tq_deadline(api, 8.0):
-                            gdf = api.query_option_greeks(sample_syms, r=0.02)
-                        for r in gdf.to_dict("records"):
-                            dv = _num(r.get("delta"))
-                            if dv is not None:
-                                tq_delta_map[str(r["instrument_id"])] = dv
-                except Exception as exc:  # noqa: BLE001
-                    settle_errors.append(f"tq_greeks_ref: {type(exc).__name__}: {scrub_secret(str(exc))[:100]}")
-            timings["tq_greeks_ref_ms"] = (time.perf_counter() - t0) * 1000.0
-
-            # Futures map and metadata.
-            fut_rows: list[dict[str, Any]] = []
-            fut_by_tq: dict[str, dict[str, Any]] = {}
-            for fq in fq_list:
-                tq_sym = str(fq.instrument_id)
-                loc = exchange_local(tq_sym)[1]
-                mm = re.search(r"(\d{3,4})$", loc)
-                if not mm:
-                    continue
-                yyyymm = MarketCalendar._contract_month_yyyymm(mm.group(1), as_of_date)
-                f_settle = fut_settle_map.get(tq_sym)
-                s_flag = f_settle is not None
-                f_last = _num(fq.last_price)
-                f_val = f_settle if s_flag else f_last
-                fm = fmeta.get(tq_sym) or {}
-                row_f = {
-                    "tq_symbol": tq_sym, "symbol": f"{product}{yyyymm[2:]}", "yyyymm": yyyymm,
-                    "settle": f_val, "last_price": f_last, "settlement_flag": s_flag,
-                    "price_basis": "settle" if s_flag else "last_as_settlement",
-                    "bid": _num(fq.bid_price1), "ask": _num(fq.ask_price1),
-                    "volume": _num(fq.volume), "open_interest": _num(fq.open_interest),
-                    "pre_settlement": _num(fq.pre_settlement),
-                    "expire_datetime": _num(fm.get("expire_datetime")),
-                    "quote_ts": quote_exchange_ts_iso(fq) or f"{td.isoformat()}T15:00:00+08:00",
-                    "volume_multiple": _num(fm.get("volume_multiple")),
-                }
-                fut_rows.append(row_f)
-                fut_by_tq[tq_sym] = row_f
-
-            rows: list[dict[str, Any]] = []
-            rejects: list[dict[str, Any]] = []
-            n_set_flag = 0
-            max_qts: str | None = None
-            for oq in oq_list:
-                tq_sym = str(oq.instrument_id)
-                md = ometa.get(tq_sym)
-                if not md:
-                    rejects.append({"symbol": tq_sym, "reason_code": "TQ_MASTER_METADATA_MISSING"})
-                    continue
-                p = parse_tq_option(tq_sym, as_of_date, md)
-                if p is None:
-                    rejects.append({"symbol": tq_sym, "reason_code": "TQ_OPTION_CODE_UNPARSED"})
-                    continue
-                if not p["expiry"]:
-                    rejects.append({"symbol": tq_sym, "reason_code": "TQ_EXPIRY_MISSING"})
-                    continue
-                s_off = settle_map.get(tq_sym)
-                q_settle = _positive(oq.settlement)
-                s_val = s_off if s_off is not None else (q_settle if (use_intraday and q_settle is not None) else None)
-                s_flag = s_val is not None
-                if s_flag:
-                    n_set_flag += 1
-                last = _num(oq.last_price)
-                bid, ask = _num(oq.bid_price1), _num(oq.ask_price1)
-                # P3 settlement rule: official settlement if settlement flag present, else last price stands.
-                price_used = s_val if s_flag else last
-                opt_qts = quote_exchange_ts_iso(oq)
-                if opt_qts and (max_qts is None or opt_qts > max_qts):
-                    max_qts = opt_qts
-                uf = fut_by_tq.get(p["underlying_tq_symbol"])
-                u_price = (uf or {}).get("settle")
-                u_s_flag = bool((uf or {}).get("settlement_flag"))
-                u_qts = (uf or {}).get("quote_ts")
-                if u_price is None:
-                    # Underlying quote timestamp check against option receipt time when both exist.
-                    u_last = _num(getattr(oq, "underlying_price", None)) if hasattr(oq, "underlying_price") else None
-                    u_price = u_last
-                upper_lim, lower_lim = _positive(oq.upper_limit), _positive(oq.lower_limit)
-                rows.append({
-                    "symbol": tq_sym, "tq_symbol": tq_sym, "series": p["series"], "series_key": p["series_key"],
-                    "product": product, "option_type": p["option_type"], "strike": p["strike"],
-                    "underlying": p["underlying"], "underlying_tq_symbol": p["underlying_tq_symbol"],
-                    "expiry": p["expiry"], "expiry_master_source": "tqsdk_expire_datetime",
-                    "tq_expire_datetime": _num(md.get("expire_datetime")),
-                    "settle": price_used, "official_settle": s_off, "settlement_flag": s_flag,
-                    "price_basis": "settle" if s_flag else "last_as_settlement",
-                    "bid": bid, "ask": ask, "last": last, "volume": _num(oq.volume),
-                    "open_interest": _num(oq.open_interest), "upper_limit": upper_lim, "lower_limit": lower_lim,
-                    "pre_settlement": _num(oq.pre_settlement), "delta": tq_delta_map.get(tq_sym),
-                    "delta_source": ("tqsdk_query_option_greeks" if tq_sym in tq_delta_map else None),
-                    "iv_official": _num(getattr(oq, "implied_volatility", None)),
-                    "iv_ours": None,
-                    "underlying_price": u_price, "underlying_settlement_flag": u_s_flag,
-                    "underlying_bid": (uf or {}).get("bid"), "underlying_ask": (uf or {}).get("ask"),
-                    "underlying_quote_ts": u_qts,
-                    "quote_ts": (f"{td.isoformat()}T15:00:00+08:00" if (s_flag and not use_intraday) else (opt_qts or f"{td.isoformat()}T15:00:00+08:00")),
-                    "last_exchange_quote_ts": opt_qts, "exchange": exch,
-                    "source": "tqsdk", "source_url": TQ_DOC_CITATION,
-                    "volume_multiple": _num(md.get("volume_multiple")),
-                })
-
-            # Full futures metadata from TqSdk for session windows.
+            t1 = time.perf_counter()
+            fut_settle, fut_settle_errors = _settlement_map(api, futs, td, timeout_s=10.0)
+            timings["futures_settlement_ms"] = (time.perf_counter() - t1) * 1000.0
             tq_tt = None
             try:
-                tq_tt = getattr(fq_list[0], "trading_time", None)
+                tq_tt = getattr(fq_list[0], "trading_time", None) if fq_list else None
             except Exception:
                 tq_tt = None
-            session_window = session_window_from_trading_time(tq_tt, fallback_cfg)
-            majority_settle = n_set_flag >= max(1, int(0.5 * len(rows))) if rows else False
-            if use_intraday:
-                meta_basis = "last_as_settlement"
-                pub_at = max_qts or to_iso(as_of)
-            else:
-                meta_basis = "settle" if majority_settle else "last_as_settlement"
-                pub_at = f"{td.isoformat()}T19:00:00+08:00" if majority_settle else (max_qts or f"{td.isoformat()}T19:00:00+08:00")
+            if not isinstance(tq_tt, dict):
+                tq_tt = None
+            return {"ok": True, "product": product, "futs": futs, "fut_quotes": [_quote_record(q) for q in fq_list],
+                    "fut_meta": fut_meta, "fut_settle": fut_settle, "fut_settle_errors": fut_settle_errors,
+                    "trading_time": tq_tt, "worker_timings_ms": timings,
+                    "worker_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "product": product, "error": f"{type(exc).__name__}: {scrub_secret(str(exc))[:300]}",
+                "worker_timings_ms": timings, "worker_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
 
-            meta = {
-                "source": "tqsdk", "vendor": "TqSdk", "tq_version": __import__("tqsdk").__version__,
-                "trade_date": td.isoformat(), "price_basis": meta_basis, "published_at": pub_at,
-                "captured_at": iso_now(), "source_url": TQ_DOC_CITATION, "exchange": exch,
-                "mode": "tqsdk_live" if use_intraday else "tqsdk_eod",
-                "session_window": session_window, "session_source": "tqsdk_quote.trading_time",
-                "settlement_flag_count": n_set_flag, "option_symbol_count": len(rows),
-                "fut_contracts": fut_rows, "settlement_errors": settle_errors[:10],
-                "note": ("Missing official settlement uses last price as settlement (settlement_flag=False); "
-                         "official impliedVolatility absent from TqSdk payload so iv_ours computed by LR inversion"),
-            }
-            return {"ok": True, "product": product, "rows": rows, "meta": meta, "pre_rejects": rejects,
-                    "fut_rows": fut_rows, "worker_timings_ms": timings,
-                    "worker_ms": (time.perf_counter() - t_start) * 1000.0, "attempts": [
-                        {"source": "tqsdk", "ok": True, "settlement_flag_fraction": (n_set_flag / len(rows)) if rows else 0.0}
-                    ]}
+
+def worker_chain_options_for_futures(payload: dict[str, Any]) -> dict[str, Any]:
+    """Phase 2 worker task: list active option symbols for a partition of futures."""
+    t0 = time.perf_counter()
+    out: list[str] = []
+    errors = 0
+    with worker_api_session() as api:
+        for f in payload.get("futs", []):
+            try:
+                with tq_deadline(api, 25.0):
+                    out.extend(api.query_options(f, expired=False) or [])
+            except Exception:
+                errors += 1
+                continue
+    out = [o for o in dict.fromkeys(out) if not _is_ms_option(o)]
+    return {"ok": True, "option_syms": out, "errors": errors,
+            "worker_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
+
+
+def worker_chain_quotes(payload: dict[str, Any]) -> dict[str, Any]:
+    """Phase 3 worker task: subscribe a chunk of option quotes and return raw quote records."""
+    t0 = time.perf_counter()
+    syms = list(payload.get("symbols") or [])
+    use_intraday = bool(payload.get("use_intraday", False))
+    q_timeout = float(payload.get("quote_timeout_s", 15.0))
+    with worker_api_session() as api:
+        with tq_deadline(api, 45.0):
+            oq_list = list(api.get_quote_list(syms))
+        budget = q_timeout if use_intraday else min(3.0, q_timeout)
+        dl = time.time() + budget
+        target_have = int(len(oq_list) * 0.85)
+        while time.time() < dl and sum(1 for q in oq_list if q.datetime) < target_have:
+            api.wait_update(deadline=time.time() + 1.0)
+        recs = [_quote_record(q) for q in oq_list]
+    return {"ok": True, "quotes": recs, "worker_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
+
+
+def worker_chain_symbol_info(payload: dict[str, Any]) -> dict[str, Any]:
+    """Phase 3 worker task: contract metadata (expiry, strike, class, underlying, multiplier) for a chunk."""
+    t0 = time.perf_counter()
+    syms = list(payload.get("symbols") or [])
+    with worker_api_session() as api:
+        with tq_deadline(api, 40.0):
+            df = api.query_symbol_info(syms)
+        recs = [{"instrument_id": str(r["instrument_id"]), "option_class": r.get("option_class"),
+                 "strike_price": _num(r.get("strike_price")), "underlying_symbol": r.get("underlying_symbol"),
+                 "expire_datetime": _num(r.get("expire_datetime")), "volume_multiple": _num(r.get("volume_multiple"))}
+                for r in df.to_dict("records")]
+    return {"ok": True, "meta": recs, "worker_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
+
+
+def worker_chain_settlement(payload: dict[str, Any]) -> dict[str, Any]:
+    """Phase 3 worker task: official settlement for a symbol chunk."""
+    t0 = time.perf_counter()
+    syms = list(payload.get("symbols") or [])
+    td = date.fromisoformat(payload["trade_date"])
+    with worker_api_session() as api:
+        settle, errors = _settlement_map(api, syms, td, timeout_s=float(payload.get("timeout_s", 10.0)))
+    return {"ok": True, "settle": settle, "errors": errors, "worker_ms": (time.perf_counter() - t0) * 1000.0,
+            "worker_pid": os.getpid()}
+
+
+def worker_chain_greeks(payload: dict[str, Any]) -> dict[str, Any]:
+    """Phase 3 worker task: TqSdk reference deltas for a sample chunk."""
+    t0 = time.perf_counter()
+    syms = list(payload.get("symbols") or [])
+    deltas: dict[str, float] = {}
+    errors: list[str] = []
+    with worker_api_session() as api:
+        try:
+            with tq_deadline(api, 30.0):
+                gdf = api.query_option_greeks(syms, r=0.02)
+            for r in gdf.to_dict("records"):
+                dv = _num(r.get("delta"))
+                if dv is not None:
+                    deltas[str(r["instrument_id"])] = dv
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"tq_greeks_ref: {type(exc).__name__}: {scrub_secret(str(exc))[:100]}")
+    return {"ok": True, "deltas": deltas, "errors": errors, "worker_ms": (time.perf_counter() - t0) * 1000.0,
+            "worker_pid": os.getpid()}
+
+
+def select_tq_greeks_sample(option_syms: list[str], cap: int = 400) -> list[str]:
+    """Representative ATM-band greek sample per series parsed from option symbol names."""
+    by_series: dict[str, dict[str, list[tuple[float, str]]]] = {}
+    for sym in option_syms:
+        if _is_ms_option(sym):
+            continue
+        loc = exchange_local(str(sym))[1]
+        m = re.match(r"^([A-Za-z]+)(\d{3,4})(?:-?MS)?", loc)
+        k_info = _opt_strike_and_side(str(sym))
+        if not m or k_info[0] is None or k_info[1] is None:
+            continue
+        key = f"{m.group(1).upper()}{m.group(2)[-4:]}"
+        side = "C" if k_info[1] else "P"
+        by_series.setdefault(key, {"C": [], "P": []})[side].append((k_info[0], str(sym)))
+    out: list[str] = []
+    for key in sorted(by_series):
+        side_map = by_series[key]
+        all_k = sorted(k for side in ("C", "P") for k, _ in side_map[side])
+        if not all_k:
+            continue
+        centre = all_k[len(all_k) // 2]
+        for side in ("C", "P"):
+            arr = sorted(side_map[side], key=lambda x: abs(x[0] - centre))
+            out.extend(s for _, s in arr[:8])
+    return list(dict.fromkeys(out))[:cap]
+
+
+def assemble_chain_rows(product: str, exch: str, as_of_date: date, td: date, use_intraday: bool,
+                        fut_block: dict[str, Any], quote_records: list[dict[str, Any]],
+                        meta_records: list[dict[str, Any]], settle_map: dict[str, float],
+                        settle_errors: list[str], tq_delta_map: dict[str, float],
+                        fallback_cfg: dict[str, Any], timings: dict[str, float],
+                        worker_ms: float | None = None) -> dict[str, Any]:
+    """Driver-side assembly: the single place raw TqSdk records become chain rows and metadata."""
+    fq_by_sym = {str(q["symbol"]): q for q in fut_block.get("fut_quotes", [])}
+    fmeta = {str(m["instrument_id"]): m for m in fut_block.get("fut_meta", [])}
+    fut_settle_map = fut_block.get("fut_settle") or {}
+    ometa = {str(m["instrument_id"]): m for m in meta_records}
+    settle_errors_all = list(fut_block.get("fut_settle_errors") or []) + list(settle_errors)
+
+    fut_rows: list[dict[str, Any]] = []
+    fut_by_tq: dict[str, dict[str, Any]] = {}
+    for tq_sym, fq in fq_by_sym.items():
+        loc = exchange_local(tq_sym)[1]
+        mm = re.search(r"(\d{3,4})$", loc)
+        if not mm:
+            continue
+        yyyymm = MarketCalendar._contract_month_yyyymm(mm.group(1), as_of_date)
+        f_settle = fut_settle_map.get(tq_sym)
+        s_flag = f_settle is not None
+        f_last = _num(fq.get("last"))
+        f_val = f_settle if s_flag else f_last
+        fm = fmeta.get(tq_sym) or {}
+        row_f = {
+            "tq_symbol": tq_sym, "symbol": f"{product}{yyyymm[2:]}", "yyyymm": yyyymm,
+            "settle": f_val, "last_price": f_last, "settlement_flag": s_flag,
+            "price_basis": "settle" if s_flag else "last_as_settlement",
+            "bid": _num(fq.get("bid")), "ask": _num(fq.get("ask")),
+            "volume": _num(fq.get("volume")), "open_interest": _num(fq.get("open_interest")),
+            "pre_settlement": _num(fq.get("pre_settlement")),
+            "expire_datetime": _num(fm.get("expire_datetime")),
+            "quote_ts": (fq.get("datetime") or f"{td.isoformat()}T15:00:00+08:00"),
+            "volume_multiple": _num(fm.get("volume_multiple")),
+        }
+        fut_rows.append(row_f)
+        fut_by_tq[tq_sym] = row_f
+
+    rows: list[dict[str, Any]] = []
+    rejects: list[dict[str, Any]] = []
+    n_set_flag = 0
+    max_qts: str | None = None
+    for qrec in quote_records:
+        tq_sym = str(qrec["symbol"])
+        md = ometa.get(tq_sym)
+        if not md:
+            rejects.append({"symbol": tq_sym, "reason_code": "TQ_MASTER_METADATA_MISSING"})
+            continue
+        p = parse_tq_option(tq_sym, as_of_date, md)
+        if p is None:
+            rejects.append({"symbol": tq_sym, "reason_code": "TQ_OPTION_CODE_UNPARSED"})
+            continue
+        if not p["expiry"]:
+            rejects.append({"symbol": tq_sym, "reason_code": "TQ_EXPIRY_MISSING"})
+            continue
+        s_off = settle_map.get(tq_sym)
+        q_settle = _positive(qrec.get("settlement"))
+        s_val = s_off if s_off is not None else (q_settle if (use_intraday and q_settle is not None) else None)
+        s_flag = s_val is not None
+        if s_flag:
+            n_set_flag += 1
+        last = _num(qrec.get("last"))
+        bid, ask = _num(qrec.get("bid")), _num(qrec.get("ask"))
+        price_used = s_val if s_flag else last
+        opt_qts = None
+        dt_str = qrec.get("datetime")
+        if dt_str:
+            try:
+                dt = datetime.fromisoformat(str(dt_str)[:26])
+                opt_qts = dt.replace(tzinfo=TZ_SHANGHAI).isoformat()
+            except Exception:
+                opt_qts = None
+        if opt_qts and (max_qts is None or opt_qts > max_qts):
+            max_qts = opt_qts
+        uf = fut_by_tq.get(p["underlying_tq_symbol"])
+        u_price = (uf or {}).get("settle")
+        u_s_flag = bool((uf or {}).get("settlement_flag"))
+        u_qts = (uf or {}).get("quote_ts")
+        if u_price is None:
+            u_price = _num(qrec.get("underlying_price"))
+        upper_lim, lower_lim = _positive(qrec.get("upper_limit")), _positive(qrec.get("lower_limit"))
+        rows.append({
+            "symbol": tq_sym, "tq_symbol": tq_sym, "series": p["series"], "series_key": p["series_key"],
+            "product": product, "option_type": p["option_type"], "strike": p["strike"],
+            "underlying": p["underlying"], "underlying_tq_symbol": p["underlying_tq_symbol"],
+            "expiry": p["expiry"], "expiry_master_source": "tqsdk_expire_datetime",
+            "tq_expire_datetime": _num(md.get("expire_datetime")),
+            "settle": price_used, "official_settle": s_off, "settlement_flag": s_flag,
+            "price_basis": "settle" if s_flag else "last_as_settlement",
+            "bid": bid, "ask": ask, "last": last, "volume": _num(qrec.get("volume")),
+            "open_interest": _num(qrec.get("open_interest")), "upper_limit": upper_lim, "lower_limit": lower_lim,
+            "pre_settlement": _num(qrec.get("pre_settlement")), "delta": tq_delta_map.get(tq_sym),
+            "delta_source": ("tqsdk_query_option_greeks" if tq_sym in tq_delta_map else None),
+            "iv_official": _num(qrec.get("implied_volatility")),
+            "iv_ours": None,
+            "underlying_price": u_price, "underlying_settlement_flag": u_s_flag,
+            "underlying_bid": (uf or {}).get("bid"), "underlying_ask": (uf or {}).get("ask"),
+            "underlying_quote_ts": u_qts,
+            "quote_ts": (f"{td.isoformat()}T15:00:00+08:00" if (s_flag and not use_intraday) else (opt_qts or f"{td.isoformat()}T15:00:00+08:00")),
+            "last_exchange_quote_ts": opt_qts, "exchange": exch,
+            "source": "tqsdk", "source_url": TQ_DOC_CITATION,
+            "volume_multiple": _num(md.get("volume_multiple")),
+        })
+
+    session_window = session_window_from_trading_time(fut_block.get("trading_time"), fallback_cfg)
+    majority_settle = n_set_flag >= max(1, int(0.5 * len(rows))) if rows else False
+    if use_intraday:
+        meta_basis = "last_as_settlement"
+        pub_at = max_qts or to_iso(parse_ts(f"{as_of_date.isoformat()}T15:00:00+08:00"))
+    else:
+        meta_basis = "settle" if majority_settle else "last_as_settlement"
+        pub_at = f"{td.isoformat()}T19:00:00+08:00" if majority_settle else (max_qts or f"{td.isoformat()}T19:00:00+08:00")
+
+    meta = {
+        "source": "tqsdk", "vendor": "TqSdk", "tq_version": _tq_version(),
+        "trade_date": td.isoformat(), "price_basis": meta_basis, "published_at": pub_at,
+        "captured_at": iso_now(), "source_url": TQ_DOC_CITATION, "exchange": exch,
+        "mode": "tqsdk_live" if use_intraday else "tqsdk_eod",
+        "session_window": session_window, "session_source": "tqsdk_quote.trading_time",
+        "settlement_flag_count": n_set_flag, "option_symbol_count": len(rows),
+        "fut_contracts": fut_rows, "settlement_errors": settle_errors_all[:10],
+        "note": ("Missing official settlement uses last price as settlement (settlement_flag=False); "
+                 "official impliedVolatility absent from TqSdk payload so iv_ours computed by LR inversion"),
+    }
+    return {"ok": True, "product": product, "rows": rows, "meta": meta, "pre_rejects": rejects,
+            "fut_rows": fut_rows, "worker_timings_ms": timings,
+            "worker_ms": float(worker_ms if worker_ms is not None else sum(timings.values())),
+            "attempts": [{"source": "tqsdk", "ok": True, "settlement_flag_fraction": (n_set_flag / len(rows)) if rows else 0.0}]}
+
+
+def _tq_version() -> str:
+    try:
+        import tqsdk
+        return tqsdk.__version__
+    except Exception:
+        return "unknown"
+
+
+def worker_fetch_chain(payload: dict[str, Any]) -> dict[str, Any]:
+    """Single-worker chain fetch kept for direct callers; SourceRouter fans the same phases across the pool."""
+    t_start = time.perf_counter()
+    product = str(payload["product"]).upper()
+    exch = str(payload["exch"]).upper()
+    as_of_date = parse_ts(payload["as_of_iso"]).astimezone(TZ_SHANGHAI).date()
+    td = date.fromisoformat(payload["trade_date"])
+    use_intraday = bool(payload.get("use_intraday", False))
+    fallback_cfg = payload.get("session_fallback") or {}
+    timings: dict[str, float] = {}
+    try:
+        t0 = time.perf_counter()
+        fut_block = worker_chain_discovery(payload)
+        timings["discovery_ms"] = (time.perf_counter() - t0) * 1000.0
+        if not fut_block.get("ok"):
+            raise RuntimeError(fut_block.get("error") or "TqSdk futures discovery failed")
+        t0 = time.perf_counter()
+        option_syms = worker_chain_options_for_futures({"futs": fut_block["futs"]})["option_syms"]
+        timings["option_discovery_ms"] = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        quote_records = worker_chain_quotes({"symbols": option_syms, "use_intraday": use_intraday,
+                                             "quote_timeout_s": payload.get("quote_timeout_s", 15.0)})["quotes"]
+        timings["option_quote_ms"] = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        meta_records: list[dict[str, Any]] = []
+        for i in range(0, len(option_syms), 1000):
+            meta_records.extend(worker_chain_symbol_info({"symbols": option_syms[i:i + 1000]})["meta"])
+        timings["option_meta_ms"] = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        settle_map: dict[str, float] = {}
+        settle_errors: list[str] = []
+        for i in range(0, len(option_syms), _SETTLEMENT_CHUNK):
+            r = worker_chain_settlement({"symbols": option_syms[i:i + _SETTLEMENT_CHUNK], "trade_date": td.isoformat()})
+            settle_map.update(r.get("settle") or {})
+            settle_errors.extend(r.get("errors") or [])
+        timings["settlement_query_ms"] = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        tq_delta_map: dict[str, float] = {}
+        if payload.get("include_tq_greeks", True):
+            sample = select_tq_greeks_sample(option_syms)
+            if sample:
+                gr = worker_chain_greeks({"symbols": sample})
+                tq_delta_map = gr.get("deltas") or {}
+                settle_errors.extend(gr.get("errors") or [])
+        timings["tq_greeks_ref_ms"] = (time.perf_counter() - t0) * 1000.0
+        return assemble_chain_rows(product, exch, as_of_date, td, use_intraday, fut_block, quote_records,
+                                   meta_records, settle_map, settle_errors, tq_delta_map, fallback_cfg, timings,
+                                   worker_ms=(time.perf_counter() - t_start) * 1000.0)
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "product": product, "error": f"{type(exc).__name__}: {scrub_secret(str(exc))[:300]}",
                 "worker_ms": (time.perf_counter() - t_start) * 1000.0,
                 "attempts": [{"source": "tqsdk", "ok": False, "reason": f"{type(exc).__name__}: {scrub_secret(str(exc))[:200]}"}]}
+
+
+def _is_ms_option(symbol: str) -> bool:
+    """Combined (spread) option contracts, SHFE/INE '-MS-' and CZCE 'MSC/MSP' forms."""
+    up = str(symbol).upper()
+    return "-MS-" in up or bool(re.search(r"\d{3,4}MS[-_]?[CP]", up))
 
 
 def _series_sort_key(tq_sym: str, as_of_date: date) -> tuple[int, str]:
@@ -539,6 +681,55 @@ def worker_kline_partition(payload: dict[str, Any]) -> dict[str, Any]:
             "elapsed_ms": (time.perf_counter() - t0) * 1000.0}
 
 
+def worker_kline_multi(payload: dict[str, Any]) -> dict[str, Any]:
+    """Process-worker task: pull daily klines for many TqSdk symbols in one get_kline_serial call."""
+    t0 = time.perf_counter()
+    items = list(payload.get("items") or [])
+    out: dict[str, list[dict[str, Any]]] = {}
+    errors: list[dict[str, Any]] = []
+    groups: dict[tuple[int, int], list[dict[str, Any]]] = {}
+    for item in items:
+        groups.setdefault((int(item.get("duration_seconds", 86400)), int(item.get("data_length", 121))), []).append(item)
+    with worker_api_session() as api:
+        for (duration, n), grp in groups.items():
+            syms = [str(it["tq_symbol"]) for it in grp]
+            try:
+                with tq_deadline(api, 35.0):
+                    df = api.get_kline_serial(syms, duration, data_length=n)
+                recs = df.to_dict("records") if df is not None and len(df) else []
+            except Exception as exc:  # noqa: BLE001
+                errors.append({"keys": [str(it["key"]) for it in grp], "error": f"{type(exc).__name__}: {scrub_secret(str(exc))[:120]}"})
+                for it in grp:
+                    out.setdefault(str(it["key"]), [])
+                continue
+            for idx, it in enumerate(grp):
+                key = str(it["key"])
+                max_date = it.get("max_date")
+                exclude_last = bool(it.get("exclude_last_bar", False))
+                suffix = "" if idx == 0 else str(idx)
+                rows = []
+                source_recs = recs[:-1] if (exclude_last and len(recs) > 1) else recs
+                for r in source_recs:
+                    dts = _num(r.get("datetime"))
+                    close = _num(r.get(f"close{suffix}"))
+                    if dts is None or dts <= 0 or close is None:
+                        continue
+                    bdate = datetime.fromtimestamp(dts / 1e9, tz=timezone.utc).astimezone(TZ_SHANGHAI).date().isoformat()
+                    if max_date and bdate > max_date:
+                        continue
+                    rows.append({
+                        "date": bdate, "symbol": key, "tq_symbol": syms[idx], "datetime_ns": int(dts),
+                        "open": _num(r.get(f"open{suffix}")), "high": _num(r.get(f"high{suffix}")),
+                        "low": _num(r.get(f"low{suffix}")), "close": close, "settle": close,
+                        "settlement_flag": False, "price_basis": "last_as_settlement",
+                        "volume": _num(r.get(f"volume{suffix}")), "open_interest": _num(r.get(f"close_oi{suffix}")),
+                        "open_oi": _num(r.get(f"open_oi{suffix}")), "source": "tqsdk_kline",
+                    })
+                out[key] = rows
+    return {"partition_index": int(payload.get("partition_index", 0)), "bars": out, "errors": errors,
+            "elapsed_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
+
+
 def worker_tq_calendar(payload: dict[str, Any]) -> dict[str, Any]:
     from tqsdk import TqApi, TqSim
     t0 = time.perf_counter()
@@ -584,7 +775,7 @@ def _opt_strike_and_side(sym: str) -> tuple[float | None, bool | None]:
     return float(m.group(2)), m.group(1) == "C"
 
 
-def _worker_select_seed_series(api, product: str, exch: str, max_expired: int = 10, max_active: int = 6) -> list[dict[str, Any]]:
+def _worker_select_seed_series(api, product: str, exch: str, max_expired: int = 6, max_active: int = 3) -> list[dict[str, Any]]:
     pid = product.upper() if exch == "CZCE" else product.lower()
     fut_re = re.compile(rf"^{re.escape(exch)}\.[A-Za-z]{{1,4}}\d{{3,4}}$")
     with tq_deadline(api, 10.0):
@@ -600,6 +791,43 @@ def _worker_select_seed_series(api, product: str, exch: str, max_expired: int = 
             seen.add(c["series_key"])
             out.append(c)
     return out
+
+
+def worker_seed_plan(payload: dict[str, Any]) -> dict[str, Any]:
+    """One worker task: candidate seed series and main continuous closes shared by every seed partition."""
+    t0 = time.perf_counter()
+    product = payload["product"]
+    exch = payload["exch"]
+    max_date = payload["max_date"]
+    main_tq = payload.get("main_tq_symbol") or f"KQ.m@{exch}.{product.upper() if exch == 'CZCE' else product.lower()}"
+    data_len = int(payload.get("data_length", 100))
+    main_closes: list[list[Any]] = []
+    errors: list[str] = []
+    cands: list[dict[str, Any]] = []
+    try:
+        with worker_api_session() as api:
+            cands = _worker_select_seed_series(api, product, exch)
+            df_main = None
+            for attempt_m in range(2):
+                try:
+                    with tq_deadline(api, 30.0):
+                        df_main = api.get_kline_serial(main_tq, 86400, data_length=data_len + 30)
+                    break
+                except Exception as em:  # noqa: BLE001
+                    errors.append(f"main_kline_attempt_{attempt_m + 1}: {type(em).__name__}: {scrub_secret(str(em))[:100]}")
+            for r0 in (df_main.to_dict("records") if df_main is not None else []):
+                dts = _num(r0.get("datetime"))
+                c = _num(r0.get("close"))
+                if dts is None or c is None or c <= 0:
+                    continue
+                bdate = datetime.fromtimestamp(dts / 1e9, tz=timezone.utc).astimezone(TZ_SHANGHAI).date()
+                if bdate.isoformat() <= max_date:
+                    main_closes.append([bdate.isoformat(), float(c)])
+            main_closes.sort(key=lambda x: x[0])
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"seed_plan: {type(exc).__name__}: {scrub_secret(str(exc))[:120]}")
+    return {"ok": bool(cands), "cands": cands, "main_closes": main_closes, "errors": errors,
+            "elapsed_ms": (time.perf_counter() - t0) * 1000.0, "worker_pid": os.getpid()}
 
 
 def worker_desk_seed_partition(payload: dict[str, Any]) -> dict[str, Any]:
@@ -638,47 +866,52 @@ def worker_desk_seed_partition(payload: dict[str, Any]) -> dict[str, Any]:
     series_done = 0
 
     with worker_api_session() as api:
-        all_cands = _worker_select_seed_series(api, product, exch)
-        my_cands = all_cands[part_idx::n_parts]
-        df_main = None
         seed_errors = []
-        for attempt_m in range(2):
-            try:
-                with tq_deadline(api, 8.0):
-                    df_main = api.get_kline_serial(main_tq, 86400, data_length=data_len + 30)
-                break
-            except Exception as em:
-                seed_errors.append(f"main_kline_attempt_{attempt_m + 1}: {type(em).__name__}: {scrub_secret(str(em))[:100]}")
-        for r0 in (df_main.to_dict("records") if df_main is not None else []):
-            dts = _num(r0.get("datetime"))
-            c = _num(r0.get("close"))
-            if dts is None or c is None or c <= 0:
-                continue
-            bdate = datetime.fromtimestamp(dts / 1e9, tz=timezone.utc).astimezone(TZ_SHANGHAI).date()
-            if bdate.isoformat() <= max_date:
-                main_closes.append([bdate.isoformat(), float(c)])
-        main_closes.sort(key=lambda x: x[0])
+        if payload.get("seed_cands") is not None:
+            # Driver-side seed plan already listed candidate series and main closes once for every partition.
+            all_cands = list(payload.get("seed_cands") or [])
+            main_closes = list(payload.get("seed_main_closes") or [])
+        else:
+            all_cands = _worker_select_seed_series(api, product, exch)
+            df_main = None
+            for attempt_m in range(2):
+                try:
+                    with tq_deadline(api, 30.0):
+                        df_main = api.get_kline_serial(main_tq, 86400, data_length=data_len + 30)
+                    break
+                except Exception as em:
+                    seed_errors.append(f"main_kline_attempt_{attempt_m + 1}: {type(em).__name__}: {scrub_secret(str(em))[:100]}")
+            for r0 in (df_main.to_dict("records") if df_main is not None else []):
+                dts = _num(r0.get("datetime"))
+                c = _num(r0.get("close"))
+                if dts is None or c is None or c <= 0:
+                    continue
+                bdate = datetime.fromtimestamp(dts / 1e9, tz=timezone.utc).astimezone(TZ_SHANGHAI).date()
+                if bdate.isoformat() <= max_date:
+                    main_closes.append([bdate.isoformat(), float(c)])
+            main_closes.sort(key=lambda x: x[0])
+        my_cands = all_cands[part_idx::n_parts]
 
         for c in my_cands:
             fut = c["fut"]
             try:
-                with tq_deadline(api, 8.0):
+                with tq_deadline(api, 20.0):
                     opts = list(api.query_options(fut, expired=bool(c["is_expired"])) or [])
                 if not opts:
-                    with tq_deadline(api, 8.0):
+                    with tq_deadline(api, 20.0):
                         opts = list(api.query_options(fut, expired=not bool(c["is_expired"])) or [])
             except Exception as eo:
                 seed_errors.append(f"query_options_{fut}: {type(eo).__name__}: {scrub_secret(str(eo))[:100]}")
                 continue
-            opts = sorted({o for o in opts if "-MS-" not in str(o).upper() and _opt_strike_and_side(o)[0] is not None},
+            opts = sorted({o for o in opts if not _is_ms_option(o) and _opt_strike_and_side(o)[0] is not None},
                           key=lambda o: (_opt_strike_and_side(o)[0], o))
             if len(opts) < 5:
                 continue
-            n_pick = min(25, len(opts))
+            n_pick = min(10, len(opts))
             pick_idx = sorted({int(round(x)) for x in np.linspace(0, len(opts) - 1, n_pick)})
             sel_opts = [opts[i] for i in pick_idx]
             try:
-                with tq_deadline(api, 8.0):
+                with tq_deadline(api, 20.0):
                     info_obj = api.query_symbol_info(sel_opts[:1])
                 info_list = info_obj.to_dict("records") if hasattr(info_obj, "to_dict") else list(info_obj or [])
                 exp_epoch = info_list[0].get("expire_datetime") if info_list else None
@@ -688,7 +921,7 @@ def worker_desk_seed_partition(payload: dict[str, Any]) -> dict[str, Any]:
             if exp_d is None or exp_d < (as_of_dt.date() - timedelta(days=200)):
                 continue
             try:
-                with tq_deadline(api, 8.0):
+                with tq_deadline(api, 20.0):
                     df = api.get_kline_serial([fut] + sel_opts, 86400, data_length=data_len)
             except Exception as ek:
                 seed_errors.append(f"series_kline_{fut}: {type(ek).__name__}: {scrub_secret(str(ek))[:100]}")

@@ -13,6 +13,14 @@
 <div id="root"></div>
 <script>
 var FONT = { family: "Calibri, Segoe UI, sans-serif", size: 11 };
+var AXIS_COLOR = "#000000";
+var CHART_CONFIG = {
+  displayModeBar: "always",
+  displaylogo: false,
+  responsive: true,
+  scrollZoom: true,
+  modeBarButtonsToRemove: ["lasso2d", "select2d", "toImage"]
+};
 
 function ensureDiv(id, flex) {
   var el = document.getElementById(id);
@@ -35,11 +43,11 @@ function baseLayout(col, margin) {
     showlegend: true,
     legend: { orientation: "h", x: 0, y: 1.16, xanchor: "left", yanchor: "top", font: { size: 10, color: col.muted }, bgcolor: "rgba(0,0,0,0)" },
     hovermode: "closest",
+    dragmode: "zoom",
+    uirevision: "cnvol",
     hoverlabel: { bgcolor: col.surface, bordercolor: col.grid, font: { family: FONT.family, size: 11, color: col.ink } }
   };
 }
-
-var AXIS_COLOR = "#000000";
 
 function axis(title, col, extra) {
   var a = {
@@ -90,7 +98,7 @@ function renderVol(p, col) {
   var smileLayout = baseLayout(col, { l: 56, r: 16, t: 26, b: 38 });
   smileLayout.xaxis = axis("Strike", col);
   smileLayout.yaxis = axis("Implied vol (%)", col);
-  Plotly.react(smileEl, traces, smileLayout, { displayModeBar: false, responsive: true });
+  Plotly.react(smileEl, traces, smileLayout, CHART_CONFIG);
 
   var heat = p.heat || { x: [], y: [], z: [] };
   var heatTraces = heat.y && heat.y.length ? [{
@@ -115,7 +123,7 @@ function renderVol(p, col) {
       line: { color: col.accent, width: 2.5 }, fillcolor: "rgba(0,0,0,0)"
     });
   }
-  Plotly.react(heatEl, heatTraces, heatLayout, { displayModeBar: false, responsive: true });
+  Plotly.react(heatEl, heatTraces, heatLayout, CHART_CONFIG);
 }
 
 function renderSkew(p, col) {
@@ -164,7 +172,39 @@ function renderSkew(p, col) {
       yref: "paper", y0: 0, y1: 1, line: { color: col.accent, width: 1.2, dash: "dot" }
     });
   }
-  Plotly.react(el, traces, layout, { displayModeBar: false, responsive: true });
+  Plotly.react(el, traces, layout, CHART_CONFIG);
+}
+
+function renderGreeks(p, col) {
+  var el = ensureDiv("greeks", "1 1 0");
+  var chart = p.chart || {};
+  var dates = chart.dates || [];
+  var xsShort = dates.map(function (d) { return String(d || "").slice(5); });
+  var series = chart.series || [];
+  var traces = [];
+  for (var i = 0; i < series.length; i++) {
+    var s = series[i];
+    traces.push({
+      x: dates, y: s.cum_pnl || [], type: "scatter", mode: "lines",
+      name: s.name || ("Strategy " + (i + 1)),
+      line: { color: col.series[i % col.series.length], width: 2.0 },
+      hovertemplate: "%{x}<br>%{y:.3f}<extra>" + (s.name || "") + "</extra>"
+    });
+  }
+  var spot = chart.spot || [];
+  if (spot.length) {
+    traces.push({
+      x: dates, y: spot, type: "scatter", mode: "lines", name: "Spot", yaxis: "y2",
+      line: { color: col.muted, width: 1.3, dash: "dot" },
+      hovertemplate: "%{x}<br>Spot %{y:.1f}<extra></extra>"
+    });
+  }
+  if (traces.length === 0) traces.push({ x: [], y: [], type: "scatter", mode: "lines", showlegend: false });
+  var layout = baseLayout(col, { l: 56, r: 60, t: 26, b: 40 });
+  layout.xaxis = axis("Date", col, { type: "category", ticktext: xsShort, tickvals: dates });
+  layout.yaxis = axis("Cumulative PnL", col, { zeroline: true, zerolinecolor: col.grid });
+  layout.yaxis2 = axis("Spot", col, { overlaying: "y", side: "right", showgrid: false, zeroline: false });
+  Plotly.react(el, traces, layout, CHART_CONFIG);
 }
 
 window.__renderFromJson = function (kind, payloadJson) {
@@ -181,6 +221,7 @@ window.__renderFromJson = function (kind, payloadJson) {
   };
   if (kind === "vol") renderVol(p, col);
   else if (kind === "skew") renderSkew(p, col);
+  else if (kind === "greeks") renderGreeks(p, col);
 };
 
 window.addEventListener("resize", function () {

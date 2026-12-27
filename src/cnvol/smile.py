@@ -156,6 +156,9 @@ def _svi_fit(F: float, T: float, K: np.ndarray, iv: np.ndarray, weights: np.ndar
 def eval_model_slice(model: str, params: dict[str, Any], F: float, T: float, K: np.ndarray) -> np.ndarray:
     if model == "SABR":
         return sabr_iv(F, K, T, params["alpha"], params.get("beta", 0.5), params["rho"], params["nu"])
+    if model == "FLAT":
+        arr = np.asarray(K, dtype=float)
+        return np.full(arr.shape, float(params.get("iv", 0.25)), dtype=float)
     return svi_iv(F, K, T, params["params"])
 
 

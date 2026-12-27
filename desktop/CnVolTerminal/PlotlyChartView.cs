@@ -44,6 +44,7 @@ public sealed class PlotlyChartView : UserControl
 {
     private readonly string _kind;
     private readonly object _gate = new();
+    private readonly System.Windows.Forms.Timer _initTimer;
     private WebView2? _web;
     private Label? _fallback;
     private bool _initStarted;
@@ -56,7 +57,10 @@ public sealed class PlotlyChartView : UserControl
         Dock = DockStyle.Fill;
         BackColor = UiTokens.Surface;
         DoubleBuffered = true;
-        AccessibleName = kind == "vol" ? "Volatility surface charts" : "Skew term chart";
+        AccessibleName = kind == "vol" ? "Volatility surface charts" : kind == "greeks" ? "DeltaLab hedge chart" : "Skew chart";
+        // WebView2 environment creation is deferred past the first paint so cold start stays within budget.
+        _initTimer = new System.Windows.Forms.Timer { Interval = 120 };
+        _initTimer.Tick += (_, _) => { _initTimer.Stop(); EnsureInit(); };
     }
 
     public double PaintP95 => 0.0;
@@ -65,19 +69,27 @@ public sealed class PlotlyChartView : UserControl
     {
         lock (_gate) _pendingJson = payloadJson;
         if (_ready) Push();
-        else EnsureInit();
+        else ScheduleInit();
     }
 
     protected override void OnVisibleChanged(EventArgs e)
     {
         base.OnVisibleChanged(e);
-        if (Visible) EnsureInit();
+        if (Visible) ScheduleInit();
     }
 
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        if (Visible) EnsureInit();
+        if (Visible) ScheduleInit();
+    }
+
+    private void ScheduleInit()
+    {
+        if (_initStarted || IsDisposed || !IsHandleCreated || !Visible) return;
+        var form = FindForm();
+        if (form is not null && !form.Visible) return;
+        if (!_initTimer.Enabled) _initTimer.Start();
     }
 
     private void EnsureInit()
@@ -91,7 +103,7 @@ public sealed class PlotlyChartView : UserControl
     {
         try
         {
-            var webDir = ChartAssets.EnsureExtracted();
+            var webDir = await Task.Run(ChartAssets.EnsureExtracted);
             var env = await CoreWebView2Environment.CreateAsync(null, ChartAssets.UserDataFolder);
             if (IsDisposed) return;
             void Create()
@@ -157,6 +169,7 @@ public sealed class PlotlyChartView : UserControl
     {
         if (disposing)
         {
+            try { _initTimer.Dispose(); } catch { }
             try { _web?.Dispose(); } catch { }
             _web = null;
         }

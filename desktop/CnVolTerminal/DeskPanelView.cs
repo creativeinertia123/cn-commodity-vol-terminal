@@ -8,20 +8,26 @@ public sealed class DeskPanelView : UserControl
 {
     private readonly string _panelId;
     private readonly Label _heading;
+    private readonly Label _context;
     private readonly List<BufferedGrid> _gridOrder = new();
     private BufferedGrid? _activeGrid;
     private PlotlyChartView? _chart;
+    private ComboBox? _modelBox;
+    private TextBox? _noteBox;
     private JsonObject? _volChartNode;
     private JsonObject? _skewChartNode;
+    private JsonObject? _greeksChartNode;
     private JsonObject? _lastProductView;
     private JsonNode? _lastRoot;
     private string _product = "SC";
     private string _selectedExpiry = "";
     private bool _loading;
+    private bool _suppressModel;
 
     public event Action<string, string>? DismissRequested;
     public event Action<string>? DrilldownRequested;
     public event Action<string>? ExpiryChanged;
+    public event Action<string>? ModelChanged;
 
     public DragGrip DragHandle { get; }
 
@@ -33,8 +39,9 @@ public sealed class DeskPanelView : UserControl
         Font = UiTokens.Body;
         Dock = DockStyle.Fill;
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(12, 8, 12, 12) };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(12, 8, 12, 12) };
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, panelId == "greeks" || panelId == "skew" ? 24 : 0));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         // Level-1 heading row with functional controls only (no notes, badges or endnotes).
@@ -61,18 +68,37 @@ public sealed class DeskPanelView : UserControl
             });
             actions.Controls.Add(dismiss);
         }
-        if (panelId == "greeks")
+        if (panelId == "vol")
         {
-            var drill = MakeButton("Drilldown", (_, _) => DrilldownRequested?.Invoke(_product));
-            actions.Controls.Add(drill);
+            _modelBox = new ComboBox
+            {
+                Width = 130, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body,
+                Margin = new Padding(4, 5, 0, 2), AccessibleName = "Vol model"
+            };
+            _modelBox.Items.AddRange(new object[] { "AUTO", "SABR", "SVI", "FLAT" });
+            _modelBox.SelectedIndex = 0;
+            _modelBox.SelectedIndexChanged += (_, _) =>
+            {
+                if (_suppressModel) return;
+                if (_modelBox.SelectedItem is string m && m.Length > 0) ModelChanged?.Invoke(m);
+            };
+            actions.Controls.Add(_modelBox);
         }
         top.Controls.Add(DragHandle, 0, 0);
         top.Controls.Add(_heading, 1, 0);
         top.Controls.Add(actions, 2, 0);
         root.Controls.Add(top, 0, 0);
 
+        _context = new Label
+        {
+            Dock = DockStyle.Fill, AutoSize = false, ForeColor = UiTokens.Muted, Font = UiTokens.Body,
+            TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0),
+        };
+        root.Controls.Add(_context, 0, 1);
+
         var body = new Panel { Dock = DockStyle.Fill, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-        root.Controls.Add(body, 0, 1);
+        root.Controls.Add(body, 0, 2);
         Controls.Add(root);
 
         if (panelId == "vol")
@@ -91,25 +117,42 @@ public sealed class DeskPanelView : UserControl
         }
         else if (panelId == "greeks")
         {
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 3, ColumnCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-            for (int i = 0; i < 3; i++) layout.RowStyles.Add(new RowStyle(SizeType.Percent, i == 0 ? 22 : 39));
-            var g0 = CreateGrid(mainHeaders.Take(5).ToArray()); g0.Margin = new Padding(0, 0, 0, 4);
-            var g1 = CreateGrid(new[] { "Scenario", "Shock PnL" }); g1.Margin = new Padding(0, 4, 0, 4);
-            var g2 = CreateGrid(new[] { "Expiry", "Delta", "Gamma", "Vega 1PCT", "Theta Day", "Rho 1PCT" }); g2.Margin = new Padding(0, 4, 0, 0);
-            g2.RowActivated += OnGridRowActivated;
+            // DeltaLab hedge backtest summary on top, daily detail and cumulative PnL chart below.
+            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 170));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            var g0 = CreateGrid(mainHeaders); g0.Margin = new Padding(0, 0, 0, 4);
+            var lower = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+            lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+            var g1 = CreateGrid(new[] { "Date", "Spot", "Option Value", "Delta", "Hedge Position", "Cum PnL" }); g1.Margin = new Padding(0, 4, 8, 0);
+            _chart = new PlotlyChartView("greeks") { Margin = new Padding(0, 4, 0, 0) };
+            lower.Controls.Add(g1, 0, 0);
+            lower.Controls.Add(_chart, 1, 0);
             layout.Controls.Add(g0, 0, 0);
-            layout.Controls.Add(g1, 0, 1);
-            layout.Controls.Add(g2, 0, 2);
+            layout.Controls.Add(lower, 0, 1);
             body.Controls.Add(layout);
         }
         else if (panelId == "skew")
         {
             var split = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
-            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-            var g = CreateGrid(mainHeaders); g.Margin = new Padding(0, 0, 8, 0);
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            split.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+            var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = UiTokens.Canvas, Margin = new Padding(0, 0, 8, 0) };
+            left.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
+            left.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
+            var g = CreateGrid(mainHeaders);
+            g.Margin = new Padding(0);
+            _noteBox = new TextBox
+            {
+                Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
+                BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body,
+                BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 6, 0, 0),
+            };
+            left.Controls.Add(g, 0, 0);
+            left.Controls.Add(_noteBox, 0, 1);
             _chart = new PlotlyChartView("skew") { Margin = new Padding(0) };
-            split.Controls.Add(g, 0, 0);
+            split.Controls.Add(left, 0, 0);
             split.Controls.Add(_chart, 1, 0);
             body.Controls.Add(split);
         }
@@ -195,6 +238,11 @@ public sealed class DeskPanelView : UserControl
             emptyTitle = "No rows yet";
             emptyDetail = string.IsNullOrWhiteSpace(notice) ? "Press F5 to run the watchlist." : notice;
         }
+        if (_panelId == "greeks" && pv is not null && pv["ok"] is JsonValue okv && !okv.GetValue<bool>())
+        {
+            emptyTitle = "No hedge backtest for " + product;
+            emptyDetail = pv["error"]?.ToString() ?? notice;
+        }
         foreach (var grid in _gridOrder) grid.SetEmptyState(emptyTitle, emptyDetail);
 
         _loading = true;
@@ -206,6 +254,7 @@ public sealed class DeskPanelView : UserControl
                 case "vol":
                     Put(_gridOrder[0], PanelJson.Rows(pv));
                     _volChartNode = pv?["chart"] as JsonObject;
+                    SyncModelBox(pv?["models"] as JsonArray, pv?["model_choice"]?.ToString() ?? "AUTO", pv is not null);
                     var rows = _gridOrder[0].DataRows;
                     if (rows.Count > 0)
                     {
@@ -221,17 +270,18 @@ public sealed class DeskPanelView : UserControl
                     break;
                 case "vrp":
                 case "spread":
-                case "structures":
                     Put(_gridOrder[0], PanelJson.Rows(pv));
                     break;
                 case "skew":
                     Put(_gridOrder[0], PanelJson.Rows(pv));
+                    if (_noteBox is not null) _noteBox.Text = pv?["note"]?.ToString() ?? "";
                     _skewChartNode = pv?["chart"] as JsonObject;
                     break;
                 case "greeks":
                     Put(_gridOrder[0], PanelJson.Rows(pv));
-                    Put(_gridOrder[1], ReadArr(pv?["scenario_rows"]));
-                    Put(_gridOrder[2], ReadLadderRows(pv));
+                    Put(_gridOrder[1], ReadArr(pv?["daily_rows"]));
+                    _greeksChartNode = pv?["chart"] as JsonObject;
+                    _context.Text = pv?["context"]?.ToString() ?? "";
                     break;
                 case "candidates":
                     Put(_gridOrder[0], ReadCandidateRows(root));
@@ -247,6 +297,35 @@ public sealed class DeskPanelView : UserControl
             ExpiryChanged?.Invoke(defaultChosen);
     }
 
+    private void SyncModelBox(JsonArray? models, string current, bool hasData)
+    {
+        if (_modelBox is null) return;
+        _suppressModel = true;
+        try
+        {
+            if (models is not null && models.Count > 0)
+            {
+                var list = models.Select(x => x?.ToString() ?? "").Where(s => s.Length > 0).ToList();
+                if (list.Count > 0 && (_modelBox.Items.Count != list.Count || list.Where((s, i) => (_modelBox.Items[i] as string) != s).Any()))
+                {
+                    _modelBox.Items.Clear();
+                    foreach (var m in list) _modelBox.Items.Add(m);
+                }
+            }
+            if (hasData)
+            {
+                _modelBox.Enabled = true;
+                var idx = _modelBox.Items.IndexOf(current);
+                if (idx >= 0 && _modelBox.SelectedIndex != idx) _modelBox.SelectedIndex = idx;
+            }
+            else
+            {
+                _modelBox.Enabled = false;
+            }
+        }
+        finally { _suppressModel = false; }
+    }
+
     private void PushCharts()
     {
         if (_chart is null) return;
@@ -254,6 +333,8 @@ public sealed class DeskPanelView : UserControl
             _chart.SetPayload(BuildVolPayload(_volChartNode, _selectedExpiry));
         else if (_panelId == "skew")
             _chart.SetPayload(BuildSkewPayload(_skewChartNode, _selectedExpiry));
+        else if (_panelId == "greeks")
+            _chart.SetPayload(BuildGreeksPayload(_greeksChartNode));
     }
 
     private static string BuildVolPayload(JsonObject? chartNode, string selectedExpiry)
@@ -348,6 +429,16 @@ public sealed class DeskPanelView : UserControl
         return root.ToJsonString();
     }
 
+    private static string BuildGreeksPayload(JsonObject? chartNode)
+    {
+        var root = new JsonObject
+        {
+            ["chart"] = chartNode?.DeepClone() ?? new JsonObject(),
+            ["theme"] = ThemeJson(),
+        };
+        return root.ToJsonString();
+    }
+
     private static JsonObject ThemeJson()
     {
         var series = new JsonArray();
@@ -380,17 +471,6 @@ public sealed class DeskPanelView : UserControl
         return rows;
     }
 
-    private static List<string[]> ReadLadderRows(JsonObject? pv)
-    {
-        var rows = new List<string[]>();
-        if (pv?["ladder"] is JsonArray arr)
-            foreach (var o in arr)
-                rows.Add(new[] { o?["expiry"]?.ToString() ?? "", S(o?["delta"]), S(o?["gamma"]), S(o?["vega"]), S(o?["theta"]), S(o?["rho"]) });
-        return rows;
-    }
-
-    private static string S(JsonNode? n) => n is null ? "" : Convert.ToDouble(n.ToString()).ToString("0.####");
-
     public (string[] Headers, List<string[]> Rows) ActiveTable()
     {
         if (_activeGrid is not null) return (_activeGrid.Headers, _activeGrid.DataRows.ToList());
@@ -401,6 +481,24 @@ public sealed class DeskPanelView : UserControl
     {
         var p = _gridOrder.Count == 0 ? 0 : _gridOrder.Max(g => g.PaintP95);
         if (_chart is not null) p = Math.Max(p, _chart.PaintP95);
+        return p;
+    }
+
+    public double ForceSettlePaint()
+    {
+        var p = PaintP95();
+        if (p > 0) return p;
+        try
+        {
+            var grid = _gridOrder.FirstOrDefault(g => !g.IsDisposed && g.Visible && g.Width > 0 && g.Height > 0);
+            if (grid is not null)
+            {
+                grid.Refresh();
+                Application.DoEvents();
+                p = grid.PaintP95;
+            }
+        }
+        catch { }
         return p;
     }
 }

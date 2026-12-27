@@ -16,8 +16,12 @@ from .parallel_pool import DriverWorkerPool, call_with_timeout
 from .tqdata import (COMMODITY_EXCHANGES, REGISTRY_EXCHANGES, TQ_DOC_CITATION,
                      http_sina_last_price_fallback, latest_settlement_trade_date,
                      tq_pid, merge_desk_seed_partitions, worker_desk_history_seed, worker_desk_seed_partition, worker_fetch_chain,
-                     worker_kline_partition, worker_tq_calendar)
-from .util import ROOT, TZ_SHANGHAI, iso_now, load_json, to_iso
+                     worker_seed_plan,
+                     worker_kline_partition, worker_kline_multi, worker_tq_calendar,
+                     worker_warm_session, worker_chain_discovery, worker_chain_options_for_futures,
+                     worker_chain_quotes, worker_chain_symbol_info, worker_chain_settlement, worker_chain_greeks,
+                     select_tq_greeks_sample, assemble_chain_rows)
+from .util import ROOT, TZ_SHANGHAI, iso_now, load_json, parse_ts, to_iso
 
 
 def clean_records(df: pd.DataFrame) -> list[dict[str, Any]]:
@@ -119,6 +123,38 @@ class SourceRouter:
     def latest_completed_trade_date(as_of: datetime, calendar) -> date:
         return latest_settlement_trade_date(as_of, calendar.is_trading_day)
 
+    def warm_pool(self, timeout_s: float = 75.0) -> dict[str, Any]:
+        """Open one TqApi session in every process worker in parallel; TqSdk login costs 15-22 s per process."""
+        import os
+        if not (os.environ.get("TQ_AUTH_USER") and os.environ.get("TQ_AUTH_PASSWORD")):
+            return {"ok": False, "reason": "tq_credentials_missing", "workers_warm": 0}
+        t0 = time.perf_counter()
+        own_pool = self.pool
+        if own_pool is None:
+            own_pool = DriverWorkerPool(max_workers=2, name="cnvol-warm")
+        try:
+            slots = [{"slot": i} for i in range(int(own_pool.max_workers))]
+            futures = [own_pool.submit(worker_warm_session, p) for p in slots]
+            ok = 0
+            errors = []
+            deadline = time.perf_counter() + float(timeout_s)
+            for f in futures:
+                try:
+                    r = f.result(timeout=max(0.5, deadline - time.perf_counter()))
+                    if isinstance(r, dict) and r.get("ok"):
+                        ok += 1
+                    else:
+                        errors.append(str((r or {}).get("error", "failed"))[:120])
+                except Exception as exc:  # noqa: BLE001
+                    errors.append(f"{type(exc).__name__}: {str(exc)[:120]}")
+            res = {"ok": ok > 0, "workers_warm": ok, "workers_requested": len(slots),
+                   "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1), "errors": errors[:4]}
+            self._log_call({"tool": "tqsdk.worker_session_warmup", **res})
+            return res
+        finally:
+            if self.pool is None:
+                own_pool.close()
+
     def refresh_calendar_from_tq(self) -> dict[str, Any]:
         from datetime import date as _d
         today = datetime.now(TZ_SHANGHAI).date()
@@ -145,8 +181,8 @@ class SourceRouter:
             "session_fallback": cfg.get("session_window"), "include_tq_greeks": True,
         }
         t0 = time.perf_counter()
-        # Illiquid products can wait the full quote window plus settlement/greek queries inside the worker.
-        res = self._run_pool(worker_fetch_chain, [payload], timeout_s=120.0)[0]
+        # Driver-orchestrated, partitioned TqSdk fetch: every phase is a process-worker task on the shared pool.
+        res = self._fetch_chain_phases(payload)
         duration_ms = (time.perf_counter() - t0) * 1000.0
         if isinstance(res, Exception):
             res = {"ok": False, "error": f"{type(res).__name__}: {str(res)[:240]}",
@@ -154,7 +190,6 @@ class SourceRouter:
         if not res.get("ok"):
             attempts = list(res.get("attempts") or [{"source": "tqsdk", "ok": False}])
             if self.allow_http_fallback:
-                # Optional raw HTTP fallback: browser UA first attempt and last price stands as settlement.
                 try:
                     fb_series = payload.get("series_hint", [])
                     fb = http_sina_last_price_fallback(product, cfg["exch"], as_of, fb_series)
@@ -173,14 +208,12 @@ class SourceRouter:
 
         meta = res["meta"]
         rows = res["rows"]
-        # Attach exchange-published master expiry map onto snapshot meta for master updates.
         master_dates: dict[str, str] = {}
         for r in rows:
             m = re.match(r"^[A-Z]+(\d{4})", r.get("series_key", ""))
             if m and r.get("expiry"):
                 master_dates[f"{product}{m.group(1)}"] = r["expiry"]
         meta["tq_master_expiry_by_series_month"] = master_dates
-        # TqSdk session windows update product session config in memory (never manual JSON).
         if meta.get("session_window"):
             sw_old = cfg.get("session_window", {})
             cfg["session_window"] = {**sw_old, **meta["session_window"]}
@@ -189,6 +222,96 @@ class SourceRouter:
                         "settlement_flag_count": meta.get("settlement_flag_count"), "option_rows": len(rows),
                         "worker_timings_ms": res.get("worker_timings_ms")})
         return rows, meta, res.get("attempts") or [{"source": "tqsdk", "ok": True}]
+
+    def _fetch_chain_phases(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Partitioned Spark-like map over TqSdk: discovery, option discovery, then quote/meta/settlement/greeks chunks."""
+        t_start = time.perf_counter()
+        product = str(payload["product"]).upper()
+        exch = str(payload["exch"]).upper()
+        as_of_date = parse_ts(payload["as_of_iso"]).astimezone(TZ_SHANGHAI).date()
+        td = date.fromisoformat(payload["trade_date"])
+        use_intraday = bool(payload.get("use_intraday", False))
+        fallback_cfg = payload.get("session_fallback") or {}
+        timings: dict[str, float] = {}
+        own_pool = None
+        pool = self.pool
+        if pool is None:
+            own_pool = DriverWorkerPool(max_workers=2, name="cnvol-chain")
+            pool = own_pool
+        try:
+            t0 = time.perf_counter()
+            try:
+                fut_block = pool.submit(worker_chain_discovery, payload).result(timeout=60.0)
+            except Exception as exc:  # noqa: BLE001
+                return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}", "worker_timings_ms": timings,
+                        "attempts": [{"source": "tqsdk", "ok": False, "reason": type(exc).__name__}]}
+            timings["discovery_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+            if not isinstance(fut_block, dict) or not fut_block.get("ok"):
+                err = (fut_block or {}).get("error") if isinstance(fut_block, dict) else str(fut_block)
+                return {"ok": False, "error": str(err)[:300], "worker_timings_ms": timings,
+                        "attempts": [{"source": "tqsdk", "ok": False, "reason": str(err)[:160]}]}
+            futs = list(fut_block.get("futs") or [])
+            n_workers = max(1, int(getattr(pool, "max_workers", 2)))
+            t0 = time.perf_counter()
+            part_n = max(1, min(len(futs), n_workers))
+            step = max(1, (len(futs) + part_n - 1) // part_n)
+            f_parts = [{"futs": futs[i:i + step]} for i in range(0, len(futs), step)]
+            option_syms: list[str] = []
+            for r in pool.map(worker_chain_options_for_futures, f_parts, timeout_s=40.0):
+                if isinstance(r, dict):
+                    option_syms.extend(r.get("option_syms") or [])
+            option_syms = list(dict.fromkeys(option_syms))
+            timings["option_discovery_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+
+            t0 = time.perf_counter()
+            tasks: list[tuple[str, Any]] = []
+            for i in range(0, len(option_syms), 200):
+                tasks.append(("q", pool.submit(worker_chain_quotes, {
+                    "symbols": option_syms[i:i + 200], "use_intraday": use_intraday,
+                    "quote_timeout_s": payload.get("quote_timeout_s", 15.0)})))
+            for i in range(0, len(option_syms), 1000):
+                tasks.append(("m", pool.submit(worker_chain_symbol_info, {"symbols": option_syms[i:i + 1000]})))
+            for i in range(0, len(option_syms), 20):
+                tasks.append(("s", pool.submit(worker_chain_settlement, {
+                    "symbols": option_syms[i:i + 20], "trade_date": payload["trade_date"]})))
+            sample = select_tq_greeks_sample(option_syms) if payload.get("include_tq_greeks", True) else []
+            for i in range(0, len(sample), 100):
+                tasks.append(("g", pool.submit(worker_chain_greeks, {"symbols": sample[i:i + 100]})))
+            quote_records: list[dict[str, Any]] = []
+            meta_records: list[dict[str, Any]] = []
+            settle_map: dict[str, float] = {}
+            settle_errors: list[str] = []
+            tq_delta: dict[str, float] = {}
+            deadline = time.perf_counter() + 90.0
+            for kind, fut in tasks:
+                try:
+                    r = fut.result(timeout=max(0.5, deadline - time.perf_counter()))
+                except Exception as exc:  # noqa: BLE001
+                    if len(settle_errors) < 12:
+                        settle_errors.append(f"fanout_{kind}: {type(exc).__name__}")
+                    continue
+                if not isinstance(r, dict):
+                    continue
+                if kind == "q":
+                    quote_records.extend(r.get("quotes") or [])
+                elif kind == "m":
+                    meta_records.extend(r.get("meta") or [])
+                elif kind == "s":
+                    settle_map.update(r.get("settle") or {})
+                    settle_errors.extend(r.get("errors") or [])
+                elif kind == "g":
+                    tq_delta.update(r.get("deltas") or {})
+                    settle_errors.extend(r.get("errors") or [])
+            timings["option_fanout_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+            timings["fanout_tasks"] = float(len(tasks))
+            res = assemble_chain_rows(product, exch, as_of_date, td, use_intraday, fut_block, quote_records,
+                                      meta_records, settle_map, settle_errors, tq_delta, fallback_cfg, timings,
+                                      worker_ms=(time.perf_counter() - t_start) * 1000.0)
+            res["worker_pids"] = sorted({int(p) for p in [fut_block.get("worker_pid")] if p})
+            return res
+        finally:
+            if own_pool is not None:
+                own_pool.close()
 
     def official_futures_map(self, exchange: str, trade_date: date) -> dict[str, dict[str, Any]]:
         # Kept for interface compatibility with tests/replay; primary underlying prices come from TqSdk chain fut_rows.
@@ -221,15 +344,15 @@ class SourceRouter:
         return out
 
     def futures_kline_batch(self, items: list[dict[str, Any]], chunk_size: int = 4) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
-        """Partitioned process-worker kline pulls; items carry key, tq_symbol, data_length, max_date."""
+        """Partitioned process-worker kline pulls; each task batches several symbols into one get_kline_serial call."""
         t0 = time.perf_counter()
         if not items:
             return {}, {"partitions": 0, "elapsed_ms": 0.0}
         parts = [items[i:i + max(1, chunk_size)] for i in range(0, len(items), max(1, chunk_size))]
         payloads = [{"items": c, "partition_index": i} for i, c in enumerate(parts)]
-        results = self._run_pool(worker_kline_partition, payloads, timeout_s=40.0)
+        results = self._run_pool(worker_kline_multi, payloads, timeout_s=45.0)
         merged: dict[str, list[dict[str, Any]]] = {}
-        errors, worker_ms = [], []
+        errors, worker_ms, pids = [], [], []
         for r in results:
             if isinstance(r, Exception):
                 errors.append(type(r).__name__)
@@ -237,7 +360,12 @@ class SourceRouter:
             merged.update(r.get("bars") or {})
             errors.extend(r.get("errors") or [])
             worker_ms.append(r.get("elapsed_ms", 0.0))
-        stats = {"partitions": len(parts), "workers_used": min(len(parts), self.pool.max_workers if self.pool else 2),
+            if r.get("worker_pid"):
+                pids.append(r.get("worker_pid"))
+        for it in items:
+            merged.setdefault(str(it["key"]), [])
+        stats = {"partitions": len(parts), "workers_used": len(set(pids)) or min(len(parts), self.pool.max_workers if self.pool else 2),
+                 "worker_pids": sorted(set(pids)),
                  "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
                  "max_worker_elapsed_ms": round(max(worker_ms) if worker_ms else 0.0, 1), "errors": errors[:10]}
         self._log_call({"tool": "tqsdk.kline_partition_pool", "ok": not errors or bool(merged), **stats})
@@ -245,9 +373,16 @@ class SourceRouter:
 
     def desk_history_seed(self, payload: dict[str, Any]) -> dict[str, Any]:
         n_parts = int(payload.get("num_partitions", 4))
-        payloads = [{**payload, "partition_index": i, "num_partitions": n_parts} for i in range(n_parts)]
         t0 = time.perf_counter()
-        parts = self._run_pool(worker_desk_seed_partition, payloads, timeout_s=60.0)
+        plan = self._run_pool(worker_seed_plan, [payload], timeout_s=75.0)[0]
+        plan = plan if isinstance(plan, dict) else {}
+        cands = plan.get("cands") or []
+        main_closes = plan.get("main_closes") or []
+        if cands:
+            n_parts = max(1, min(n_parts, len(cands)))
+        payloads = [{**payload, "partition_index": i, "num_partitions": n_parts,
+                     "seed_cands": cands, "seed_main_closes": main_closes} for i in range(n_parts)]
+        parts = self._run_pool(worker_desk_seed_partition, payloads, timeout_s=110.0)
         recs, meta = merge_desk_seed_partitions(parts, payload["product"], float(payload.get("annual", 243.0)), payload["as_of_iso"])
         meta["elapsed_ms"] = (time.perf_counter() - t0) * 1000.0
         self._log_call({"tool": "tqsdk.desk_history_seed_partitioned", "ok": bool(recs), "product": payload.get("product"),
