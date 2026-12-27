@@ -37,8 +37,8 @@ public static class ExportRules
     {
         static string Clean(string? s) => (s ?? "").Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
         var sb = new StringBuilder();
-        sb.AppendLine(string.Join("\t", headers.Select(Clean)));
-        foreach (var row in rows) sb.AppendLine(string.Join("\t", row.Select(Clean)));
+        sb.Append(string.Join("\t", headers.Select(Clean))).Append('\n');
+        foreach (var row in rows) sb.Append(string.Join("\t", row.Select(Clean))).Append('\n');
         return sb.ToString();
     }
 
