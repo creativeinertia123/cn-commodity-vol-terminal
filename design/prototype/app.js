@@ -191,7 +191,8 @@
     if (state.tab === "greeks") {
       const layout = make("div", { class: "layout single" });
       layout.appendChild(buildTable(panelSpec.labels.slice(0, 5), pv.rows || []));
-      layout.appendChild(buildTable(["Scenario", "Shock PnL"], pv.scenario_rows || []));
+      layout.appendChild(buildTable(["Expiry T", "Strike", "Delta", "Gamma", "Vega"], pv.ref_bump_rows || []));
+      layout.appendChild(buildTable(["Expiry", "Delta", "Gamma", "Vega 1PCT", "Theta Day", "Rho 1PCT"], (pv.ladder || []).map(function (o) { return [o.expiry, o.delta.toFixed(4), o.gamma.toFixed(4), o.vega.toFixed(4), o.theta.toFixed(4), o.rho.toFixed(4)]; })));
       stage.appendChild(layout);
       return;
     }
