@@ -10,39 +10,39 @@ The screens below were rendered from the shared desktop design tokens, layout an
 
 **Vol Surface**: fitted slices by expiry, ATM implied volatility, 10% skew, strike count, fitted model badge, stale-cycle count and fit time, with smile polylines alongside.
 
-![Vol Surface](docs/screenshots/01_vol_surface.png)
+![Vol Surface](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/01_vol_surface.png)
 
 **VRP Panel**: constant-maturity 30, 60 and 90 day ATM implied volatility against realised volatility, giving VRP and its own-history and cross-sectional peer z-scores.
 
-![VRP Panel](docs/screenshots/02_vrp_panel.png)
+![VRP Panel](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/02_vrp_panel.png)
 
 **Skew Term**: 25-delta risk reversal, skew z-score, term slope, curve shape label and term structure polyline.
 
-![Skew Term](docs/screenshots/03_skew_term.png)
+![Skew Term](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/03_skew_term.png)
 
 **Spread Desk**: every calendar and inter-delivery pair built from the full listed TqSdk futures universe (no pair cap; 190 pairs shown for SC), with spread change, 20-day z-score, stretch flag, curve shape and price basis (`settle` or last-price-as-settlement).
 
-![Spread Desk](docs/screenshots/04_spread_desk.png)
+![Spread Desk](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/04_spread_desk.png)
 
 **Greeks**: central-difference Greeks computed by bumping and repricing our own fitted surface, with parallel reference surface bumps across strikes and expiries and an expiry ladder. The default repository position book is empty; the screenshot shows the archived non-zero reference bump summary, strike/expiry bump grid and expiry ladder from that run. Higher-order Greeks remain flagged experimental in the engine state.
 
-![Greeks](docs/screenshots/05_greeks.png)
+![Greeks](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/05_greeks.png)
 
 **Structures**: structured product repricing (snowball, phoenix, vanilla and other `pricelib` types) with PV, live-versus-entry PnL, barrier distance, next autocall date and countdown, autocall probability with standard error, and pricing mode badge. The screenshot shows two demonstration local-volatility structures priced on our own Dupire grid (`LocalVolSurface` mode; free BSM mode carries a `BSM approximation` badge).
 
-![Structures](docs/screenshots/06_structures.png)
+![Structures](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/06_structures.png)
 
 **Candidates**: research candidate presets ranked by signal z-score with rich wing, plain-language expression and review state. Candidates are research prompts only and require human review before any trade action.
 
-![Candidates](docs/screenshots/07_candidates.png)
+![Candidates](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/07_candidates.png)
 
 **Data Health**: per-product feed health, vendor source, settlement vintage, staleness age, rejected quote count, surface fit time and cycle time, plus point-in-time evidence and release review status. Here `SC`, `CU`, `M`, `PP` and `ZN` are Green, while `LH` is Amber on missing TqSdk reference delta and `AL`, `MA` and `TA` are Amber on the 25 s cycle budget flag.
 
-![Data Health](docs/screenshots/08_data_health.png)
+![Data Health](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/08_data_health.png)
 
 **Desk Guide**: flat level-1 operating guide generated from `config/panel_specs.json` and kept drift-checked against panel labels by CI.
 
-![Desk Guide](docs/screenshots/09_desk_guide.png)
+![Desk Guide](https://github.com/creativeinertia123/cn-commodity-vol-terminal/releases/download/readme-assets/09_desk_guide.png)
 
 ## (2) What's in the src code?
 
