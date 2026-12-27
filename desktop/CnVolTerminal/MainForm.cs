@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CnVolProtocol;
@@ -23,12 +24,10 @@ public sealed class MainForm : Form
     private DateTime _lastTelemetrySent = DateTime.MinValue;
     private long _coldStartMs;
     private double _lastPushMs;
-    private string _connText = "Offline";
-    private string _noticeText = "Awaiting TqSdk data";
+    private volatile bool _engineConnected;
 
     private readonly TextBox _commandBox;
     private readonly ComboBox _productBox;
-    private readonly Label _connLabel;
     private readonly Label _statusLabel;
     private readonly TabControl _tabs;
     private readonly Dictionary<string, DeskPanelView> _panels = new();
@@ -89,12 +88,11 @@ public sealed class MainForm : Form
         _commandBox.KeyDown += OnCommandKeyDown;
         _commandBox.PlaceholderText = "Command or ticker";
 
-        _connLabel = new Label { Text = _connText, AutoSize = false, Dock = DockStyle.Left, Width = 82, Font = UiTokens.Body, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft };
-        _statusLabel = new Label { Text = _noticeText, AutoSize = false, Dock = DockStyle.Fill, Font = UiTokens.Body, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft };
+
+        _statusLabel = new Label { Text = "", AutoSize = false, Dock = DockStyle.Fill, Font = UiTokens.Body, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft };
 
         var rightStatus = new Panel { Dock = DockStyle.Fill, BackColor = UiTokens.Toolbar, Margin = new Padding(0) };
         rightStatus.Controls.Add(_statusLabel);
-        rightStatus.Controls.Add(_connLabel);
 
         topBar.Controls.Add(_productBox, 0, 0);
         topBar.Controls.Add(_commandBox, 1, 0);
@@ -230,7 +228,7 @@ public sealed class MainForm : Form
             _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.1.0\",\"panels\":[\"vol\",\"vrp\",\"skew\",\"spread\",\"greeks\",\"structures\",\"candidates\",\"health\"]}");
         try
         {
-            if (IsHandleCreated) BeginInvoke(() => { _connText = connected ? "Linked" : "Offline"; _connLabel.Text = _connText; });
+            BeginInvoke(() => { _engineConnected = connected; UpdateStatusBar(); });
         }
         catch { }
     }
@@ -266,7 +264,7 @@ public sealed class MainForm : Form
             {
                 var msgText = result["message"]?.ToString();
                 var code = (msgText ?? result["reason_code"]?.ToString() ?? result["status"]?.ToString() ?? "Done").Replace('_', ' ');
-                BeginInvoke(() => { _noticeText = code; _statusLabel.Text = code; });
+                BeginInvoke(() => { UpdateStatusBar(); });
             }
             else if (type == "drilldown" && msg?["rows"] is JsonArray rows)
             {
@@ -274,7 +272,7 @@ public sealed class MainForm : Form
             }
             else if (type == "command_ack" && msg?["result"]?["next_session_open"] is not null)
             {
-                BeginInvoke(() => { _noticeText = "Queued to next session"; _statusLabel.Text = _noticeText; });
+                BeginInvoke(() => { UpdateStatusBar(); });
             }
         }
         catch { }
@@ -352,21 +350,23 @@ public sealed class MainForm : Form
 
     private void UpdateStatusBar()
     {
-        string vintage = "";
-        string health = "";
-        string relGate = "Release pending human review";
+        string dmy = DateTime.Now.ToString("d-M-yyyy", CultureInfo.InvariantCulture);
         lock (_viewLock)
         {
-            var metaAsOf = _view["products"]?[_selectedProduct]?["meta"]?["as_of"];
-            if (metaAsOf is not null) vintage = metaAsOf.ToString()[..Math.Min(10, metaAsOf.ToString().Length)];
-            health = _view["products"]?[_selectedProduct]?["health"]?["status"]?.ToString() ?? "";
-            if (_view["release_review"]?["release_approved_aggregate"]?.GetValue<bool>() == true)
-                relGate = "Release approved";
+            var raw = _view["products"]?[_selectedProduct]?["meta"]?["as_of"]?.ToString()
+                      ?? _view["products"]?[_selectedProduct]?["health"]?["data_vintage"]?.ToString();
+            if (!string.IsNullOrWhiteSpace(raw))
+            {
+                if (DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto))
+                    dmy = dto.ToString("d-M-yyyy", CultureInfo.InvariantCulture);
+                else if (DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+                    dmy = dt.ToString("d-M-yyyy", CultureInfo.InvariantCulture);
+            }
         }
+        string stateWord = _engineConnected ? "connected" : "disconnected";
+        _statusLabel.Text = $"Engine {stateWord} my lord, {_selectedProduct} @ {dmy}";
         var p95 = Math.Max(_panels.Values.Where(v => !v.IsDisposed).Select(v => v.PaintP95()).DefaultIfEmpty(0).Max(), _paintTracker.P95());
         _paintTracker.Record(p95);
-        string status = string.Join(", ", new[] { $"{_selectedProduct} {health}".Trim(), vintage, $"push {_lastPushMs:0} ms", $"paint {p95:0} ms", relGate }.Where(s => !string.IsNullOrWhiteSpace(s)));
-        _statusLabel.Text = string.IsNullOrEmpty(_noticeText) || _noticeText == "Awaiting TqSdk data" ? status : _noticeText;
         if ((DateTime.UtcNow - _lastTelemetrySent).TotalSeconds >= 30)
         {
             _lastTelemetrySent = DateTime.UtcNow;

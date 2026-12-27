@@ -115,9 +115,13 @@
     if (window.location.hash !== next) window.history.replaceState(null, "", next);
   }
 
-  function refreshStatus(extra) {
-    const base = "Engine connected, Release pending human review";
-    statusLine.textContent = extra ? extra + ", " + base : base;
+  function refreshStatus(connectedOverride) {
+    const connected = connectedOverride === undefined ? true : connectedOverride;
+    const prod = products[state.product];
+    const iso = prod && prod.meta && prod.meta.as_of ? String(prod.meta.as_of) : String(view.updated_at || "");
+    const parts = iso.slice(0, 10).split("-");
+    const dmy = parts.length === 3 ? (parseInt(parts[2], 10) + "-" + parseInt(parts[1], 10) + "-" + parts[0]) : "27-12-2026";
+    statusLine.textContent = "Engine " + (connected ? "connected" : "disconnected") + " my lord, " + state.product + " @ " + dmy;
   }
 
   function render() {
@@ -130,14 +134,14 @@
     stage.appendChild(make("h1", { class: "heading" }, headingText));
 
     if (state.mode === "loading") {
-      refreshStatus("Loading TqSdk data");
+      refreshStatus();
       const wrap = make("div", { class: "state-block", "aria-busy": "true" });
       for (let i = 0; i < 8; i += 1) wrap.appendChild(make("div", { class: "skel-row" }));
       stage.appendChild(wrap);
       return;
     }
     if (state.mode === "error") {
-      refreshStatus("WebSocket disconnected");
+      refreshStatus(false);
       const box = make("div", { class: "state-block" });
       box.appendChild(make("p", { class: "lead" }, "WebSocket disconnected from ws://127.0.0.1:8765. Last archived TqSdk state is retained while reconnect runs."));
       const row = make("div", { class: "action-row" });
@@ -149,7 +153,7 @@
       return;
     }
     if (state.mode === "empty") {
-      refreshStatus("Empty view");
+      refreshStatus();
       const box = make("div", { class: "state-block" });
       box.appendChild(make("p", { class: "lead" }, "No volatility rows for this selection. Reset to SC to restore the verified baseline product."));
       const row = make("div", { class: "action-row" });
@@ -163,12 +167,12 @@
 
     const prod = products[state.product];
     if (state.tab === "guide") {
-      refreshStatus("SC guide loaded");
+      refreshStatus();
       stage.appendChild(make("div", { class: "guide-text" }, guideText));
       return;
     }
     if (state.tab === "health") {
-      refreshStatus("9 products from TqSdk");
+      refreshStatus();
       const cols = (panelSpec ? panelSpec.labels : []).slice();
       stage.appendChild(buildTable(cols, view.health_rows || []));
       return;

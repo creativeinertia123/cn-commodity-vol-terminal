@@ -250,6 +250,7 @@ def test_ui_calibri_only_level1_layout_and_rb_icon():
     main_cs = (desk_dir / "MainForm.cs").read_text(encoding="utf-8")
     assert "registry_options" in main_cs and "SelectionChangeCommitted" in main_cs and "registry_select" in main_cs
     assert "StatusStrip" not in main_cs
+    assert '"Engine {stateWord} my lord, {_selectedProduct} @ {dmy}"' in main_cs and 'd-M-yyyy' in main_cs
     csproj = (desk_dir / "CnVolTerminal.csproj").read_text(encoding="utf-8")
     assert "ApplicationIcon" in csproj and "EmbeddedResource" in csproj and "rb_icon.ico" in csproj
 
