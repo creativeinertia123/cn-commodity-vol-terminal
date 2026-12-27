@@ -49,6 +49,7 @@ jobs:
             echo "TQ_AUTH secrets not configured; live TqSdk run skipped honestly (offline tests already ran)."
           fi
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: linux-test-and-scorecard-artifacts
           path: |
@@ -124,6 +125,7 @@ jobs:
         run: python scripts/package_split_bundle.py --bundle-dir build/bundle_work/CommodityVolTerminal_Windows --out-dir dist
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: CommodityVolTerminal-Windows-x64-bundle
           path: |
