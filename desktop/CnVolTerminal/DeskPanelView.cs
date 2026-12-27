@@ -10,7 +10,6 @@ public sealed class DeskPanelView : UserControl
     private readonly Label _heading;
     private readonly Label _context;
     private readonly List<BufferedGrid> _gridOrder = new();
-    private readonly Dictionary<BufferedGrid, GridHost> _gridHosts = new();
     private BufferedGrid? _activeGrid;
     private PlotlyChartView? _chart;
     private ComboBox? _modelBox;
@@ -22,10 +21,17 @@ public sealed class DeskPanelView : UserControl
     private JsonNode? _lastRoot;
     private string _product = "SC";
     private string _selectedExpiry = "";
+    private string _greeksView = "cum_pnl";
+    private readonly List<Button> _greeksButtons = new();
     private bool _loading;
     private bool _suppressModel;
 
-    public event Action<string, string>? DismissRequested;
+    private static readonly (string Id, string Label)[] GreeksViews =
+    {
+        ("cum_pnl", "Cumulative PnL"), ("price", "Price Path"), ("delta", "Delta Position"),
+        ("gamma", "Gamma"), ("vega", "Vega"), ("theta", "Theta"),
+    };
+
     public event Action<string>? DrilldownRequested;
     public event Action<string>? ExpiryChanged;
     public event Action<string>? ModelChanged;
@@ -54,21 +60,6 @@ public sealed class DeskPanelView : UserControl
         _heading = new Label { Text = title, AutoSize = false, Dock = DockStyle.Fill, ForeColor = UiTokens.Ink, Font = UiTokens.Heading, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(2, 0, 8, 0) };
         var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
 
-        if (panelId == "candidates")
-        {
-            var dismiss = MakeButton("Dismiss", (_, _) =>
-            {
-                if (_activeGrid is not null && _activeGrid.CurrentRow?.Index is int idx)
-                {
-                    if (idx >= 0 && idx < _activeGrid.DataRows.Count && _lastRoot?["candidate_index"] is JsonArray ci && idx < ci.Count)
-                    {
-                        var prod = ci[idx]?["product"]?.ToString() ?? "";
-                        DismissRequested?.Invoke(prod + "|" + (ci[idx]?["row"] as JsonArray)?[0]?.ToString(), prod);
-                    }
-                }
-            });
-            actions.Controls.Add(dismiss);
-        }
         if (panelId == "vol")
         {
             _modelBox = new ComboBox
@@ -112,14 +103,12 @@ public sealed class DeskPanelView : UserControl
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 66));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
             var g = CreateGrid(mainHeaders);
-            var gh = HostFor(g);
-            gh.Margin = new Padding(0, 0, 8, 0);
+            g.Margin = new Padding(0, 0, 8, 0);
             g.RowActivated += OnGridRowActivated;
             var gv = CreateGrid(new[] { "ATM 30D", "ATM 60D", "ATM 90D", "RV 30D", "VRP 30D" });
-            var gvh = HostFor(gv);
-            gvh.Margin = new Padding(0, 6, 8, 0);
-            left.Controls.Add(gh, 0, 0);
-            left.Controls.Add(gvh, 0, 1);
+            gv.Margin = new Padding(0, 6, 8, 0);
+            left.Controls.Add(g, 0, 0);
+            left.Controls.Add(gv, 0, 1);
             split.Controls.Add(left, 0, 0);
             _chart = new PlotlyChartView("vol") { Margin = new Padding(0) };
             split.Controls.Add(_chart, 1, 0);
@@ -127,23 +116,54 @@ public sealed class DeskPanelView : UserControl
         }
         else if (panelId == "greeks")
         {
-            // DeltaLab hedge backtest summary on top, daily detail and cumulative PnL chart below.
+            // Sidebar lists the DeltaLab Greek charts; the main area keeps the hedge summary, daily grid and chart.
+            var outer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+            outer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+            outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            var side = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
+                BackColor = UiTokens.Toolbar, Padding = new Padding(6, 6, 6, 6), Margin = new Padding(0, 0, 8, 0),
+            };
+            side.Controls.Add(new Label
+            {
+                Text = "Greeks charts", AutoSize = false, Width = 128, Height = 26, ForeColor = UiTokens.Muted,
+                Font = UiTokens.TableHead, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(2, 0, 0, 4),
+            });
+            foreach (var (viewId, label) in GreeksViews)
+            {
+                var b = new Button
+                {
+                    Text = label, Width = 128, Height = 32, FlatStyle = FlatStyle.Flat, TextAlign = ContentAlignment.MiddleLeft,
+                    Padding = new Padding(8, 0, 0, 0), BackColor = UiTokens.Toolbar, ForeColor = UiTokens.Ink,
+                    Font = UiTokens.ButtonFont, Cursor = Cursors.Hand, Margin = new Padding(0, 2, 0, 0),
+                };
+                b.FlatAppearance.BorderSize = 0;
+                b.FlatAppearance.MouseOverBackColor = UiTokens.TabHover;
+                string captured = viewId;
+                b.Click += (_, _) => SelectGreeksView(captured);
+                _greeksButtons.Add(b);
+                side.Controls.Add(b);
+            }
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 170));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var g0 = CreateGrid(mainHeaders);
-            var g0h = HostFor(g0); g0h.Margin = new Padding(0, 0, 0, 4);
+            g0.Margin = new Padding(0, 0, 0, 4);
             var lower = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
             lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
             lower.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
             var g1 = CreateGrid(new[] { "Date", "Spot", "Option Value", "Delta", "Hedge Position", "Cum PnL" });
-            var g1h = HostFor(g1); g1h.Margin = new Padding(0, 4, 8, 0);
+            g1.Margin = new Padding(0, 4, 8, 0);
             _chart = new PlotlyChartView("greeks") { Margin = new Padding(0, 4, 0, 0) };
-            lower.Controls.Add(g1h, 0, 0);
+            lower.Controls.Add(g1, 0, 0);
             lower.Controls.Add(_chart, 1, 0);
-            layout.Controls.Add(g0h, 0, 0);
+            layout.Controls.Add(g0, 0, 0);
             layout.Controls.Add(lower, 0, 1);
-            body.Controls.Add(layout);
+            outer.Controls.Add(side, 0, 0);
+            outer.Controls.Add(layout, 1, 0);
+            body.Controls.Add(outer);
+            SelectGreeksView(_greeksView);
         }
         else if (panelId == "skew")
         {
@@ -154,15 +174,14 @@ public sealed class DeskPanelView : UserControl
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
             left.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
             var g = CreateGrid(mainHeaders);
-            var gh = HostFor(g);
-            gh.Margin = new Padding(0);
+            g.Margin = new Padding(0);
             _noteBox = new TextBox
             {
                 Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
                 BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body,
                 BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(0, 6, 0, 0),
             };
-            left.Controls.Add(gh, 0, 0);
+            left.Controls.Add(g, 0, 0);
             left.Controls.Add(_noteBox, 0, 1);
             _chart = new PlotlyChartView("skew") { Margin = new Padding(0) };
             split.Controls.Add(left, 0, 0);
@@ -171,29 +190,22 @@ public sealed class DeskPanelView : UserControl
         }
         else
         {
-            body.Controls.Add(HostFor(CreateGrid(mainHeaders)));
+            body.Controls.Add(CreateGrid(mainHeaders));
         }
     }
 
-    private GridHost HostFor(BufferedGrid grid)
+    private void SelectGreeksView(string viewId)
     {
-        return _gridHosts.TryGetValue(grid, out var host) ? host : new GridHost(grid);
-    }
-
-    private static Button MakeButton(string text, EventHandler handler)
-    {
-        var b = new Button
+        _greeksView = viewId;
+        for (int i = 0; i < _greeksButtons.Count && i < GreeksViews.Length; i++)
         {
-            Text = text, AutoSize = true, Height = 32, MinimumSize = new Size(86, 32), FlatStyle = FlatStyle.Flat,
-            BackColor = UiTokens.Toolbar, ForeColor = UiTokens.Ink, Font = UiTokens.ButtonFont,
-            Margin = new Padding(4, 4, 0, 2), Cursor = Cursors.Hand, TabStop = true,
-        };
-        b.FlatAppearance.BorderColor = UiTokens.Rule;
-        b.FlatAppearance.BorderSize = 1;
-        b.GotFocus += (_, _) => b.FlatAppearance.BorderColor = UiTokens.Accent;
-        b.LostFocus += (_, _) => b.FlatAppearance.BorderColor = UiTokens.Rule;
-        b.Click += handler;
-        return b;
+            bool on = GreeksViews[i].Id == viewId;
+            var b = _greeksButtons[i];
+            b.BackColor = on ? UiTokens.Surface : UiTokens.Toolbar;
+            b.ForeColor = on ? UiTokens.Accent : UiTokens.Ink;
+            b.Font = on ? UiTokens.TableStrong : UiTokens.ButtonFont;
+        }
+        PushCharts();
     }
 
     private BufferedGrid CreateGrid(string[] headers)
@@ -202,7 +214,6 @@ public sealed class DeskPanelView : UserControl
         g.SetData(headers, Array.Empty<string[]>());
         g.Enter += (_, _) => _activeGrid = g;
         g.MouseDown += (_, _) => _activeGrid = g;
-        _gridHosts[g] = new GridHost(g);
         _gridOrder.Add(g);
         _activeGrid ??= g;
         return g;
@@ -353,7 +364,7 @@ public sealed class DeskPanelView : UserControl
         else if (_panelId == "skew")
             _chart.SetPayload(BuildSkewPayload(_skewChartNode, _selectedExpiry));
         else if (_panelId == "greeks")
-            _chart.SetPayload(BuildGreeksPayload(_greeksChartNode));
+            _chart.SetPayload(BuildGreeksPayload(_greeksChartNode, _greeksView));
     }
 
     private static string BuildVolPayload(JsonObject? chartNode, string selectedExpiry)
@@ -448,11 +459,12 @@ public sealed class DeskPanelView : UserControl
         return root.ToJsonString();
     }
 
-    private static string BuildGreeksPayload(JsonObject? chartNode)
+    private static string BuildGreeksPayload(JsonObject? chartNode, string view)
     {
         var root = new JsonObject
         {
             ["chart"] = chartNode?.DeepClone() ?? new JsonObject(),
+            ["view"] = view,
             ["theme"] = ThemeJson(),
         };
         return root.ToJsonString();

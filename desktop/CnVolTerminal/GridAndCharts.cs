@@ -26,7 +26,6 @@ public sealed class BufferedGrid : DataGridView
     private bool _suppressRowEvent;
     private int _paintCount;
     private readonly List<int> _view = new();
-    private readonly Dictionary<int, string> _filters = new();
     private int _sortColumn = -1;
     private bool _sortAsc = true;
     public event Action? DataChanged;
@@ -144,36 +143,10 @@ public sealed class BufferedGrid : DataGridView
         return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool MatchesFilter(string cell, string filter)
-    {
-        var f = filter.Trim();
-        if (f.Length == 0) return true;
-        string op = "";
-        foreach (var cand in new[] { ">=", "<=", ">", "<", "=" })
-            if (f.StartsWith(cand)) { op = cand; f = f[cand.Length..].Trim(); break; }
-        if (op.Length > 0)
-        {
-            return double.TryParse(cell.Replace("%", "").Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var cv) &&
-                   double.TryParse(f.Replace("%", "").Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out var fv) &&
-                   op switch { ">=" => cv >= fv, "<=" => cv <= fv, ">" => cv > fv, "<" => cv < fv, _ => Math.Abs(cv - fv) < 1e-9 };
-        }
-        return cell.Contains(f, StringComparison.OrdinalIgnoreCase);
-    }
-
     private void RebuildView(bool keepSilent = false)
     {
         var next = new List<int>(_rows.Count);
-        for (int i = 0; i < _rows.Count; i++)
-        {
-            var r = _rows[i];
-            bool ok = true;
-            foreach (var kv in _filters)
-            {
-                string cell = kv.Key < r.Length ? r[kv.Key] : "";
-                if (!MatchesFilter(cell, kv.Value)) { ok = false; break; }
-            }
-            if (ok) next.Add(i);
-        }
+        for (int i = 0; i < _rows.Count; i++) next.Add(i);
         if (_sortColumn >= 0 && _sortColumn < _headers.Length)
         {
             int col = _sortColumn;
@@ -200,15 +173,6 @@ public sealed class BufferedGrid : DataGridView
         finally { _suppressRowEvent = false; }
         Invalidate();
     }
-
-    public void SetColumnFilter(int column, string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) _filters.Remove(column);
-        else _filters[column] = text!;
-        RebuildView(true);
-    }
-
-    public string? GetColumnFilter(int column) => _filters.TryGetValue(column, out var v) ? v : null;
 
     public void ToggleSort(int column)
     {
@@ -509,83 +473,6 @@ public sealed class BufferedGrid : DataGridView
         sw.Stop();
         // First paints include JIT and GDI warm-up; record steady-state repaint time only.
         if (++_paintCount > 2) _paintTracker.Record(sw.Elapsed.TotalMilliseconds);
-    }
-}
-
-public sealed class GridHost : Panel
-{
-    public BufferedGrid Grid { get; }
-    private readonly Panel _bar;
-    private readonly List<TextBox> _boxes = new();
-    private bool _layingOut;
-
-    public GridHost(BufferedGrid grid)
-    {
-        Grid = grid;
-        Dock = DockStyle.Fill;
-        BackColor = UiTokens.Canvas;
-        Margin = new Padding(0);
-        _bar = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = UiTokens.Canvas };
-        Grid.Dock = DockStyle.Fill;
-        Controls.Add(Grid);
-        Controls.Add(_bar);
-        Grid.DataChanged += RebuildBoxes;
-        Grid.Layout += (_, _) => LayoutBoxes();
-        Grid.ColumnWidthChanged += (_, _) => LayoutBoxes();
-        Grid.ColumnDisplayIndexChanged += (_, _) => LayoutBoxes();
-        _bar.Resize += (_, _) => LayoutBoxes();
-        RebuildBoxes();
-    }
-
-    private void RebuildBoxes()
-    {
-        if (_layingOut) return;
-        _layingOut = true;
-        try
-        {
-            int n = Grid.Columns.Count;
-            if (_boxes.Count != n)
-            {
-                _bar.Controls.Clear();
-                _boxes.Clear();
-                for (int i = 0; i < n; i++)
-                {
-                    var box = new TextBox
-                    {
-                        BorderStyle = BorderStyle.FixedSingle, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink,
-                        Font = UiTokens.Body, Height = 24, PlaceholderText = "Filter",
-                        AccessibleName = "Filter " + (i < Grid.Headers.Length ? Grid.Headers[i] : ""),
-                    };
-                    int col = i;
-                    box.TextChanged += (_, _) => Grid.SetColumnFilter(col, box.Text);
-                    var existing = Grid.GetColumnFilter(i);
-                    if (!string.IsNullOrEmpty(existing)) box.Text = existing;
-                    _boxes.Add(box);
-                    _bar.Controls.Add(box);
-                }
-            }
-            LayoutBoxes();
-        }
-        finally { _layingOut = false; }
-    }
-
-    private void LayoutBoxes()
-    {
-        if (_layingOut) return;
-        _layingOut = true;
-        try
-        {
-            for (int i = 0; i < _boxes.Count && i < Grid.Columns.Count; i++)
-            {
-                var rect = Grid.GetColumnDisplayRectangle(i, false);
-                var box = _boxes[i];
-                box.Visible = Grid.Columns[i].Visible && rect.Width > 0;
-                box.Left = Math.Max(0, rect.Left);
-                box.Top = 3;
-                box.Width = Math.Max(24, rect.Width - 2);
-            }
-        }
-        finally { _layingOut = false; }
     }
 }
 

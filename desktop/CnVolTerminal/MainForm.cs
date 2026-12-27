@@ -32,6 +32,9 @@ public sealed class MainForm : Form
     private readonly ComboBox _productBox;
     private readonly Label _statusLabel;
     private readonly DraggableTabControl _tabs;
+    private readonly Panel _dataDrawer;
+    private readonly Button _dataButton;
+    private bool _drawerOpen;
     private readonly Dictionary<string, DeskPanelView> _panels = new();
     private readonly Dictionary<string, TabPage> _tabPages = new();
     private readonly Dictionary<string, (string Title, string[] Headers)> _panelDefs = new();
@@ -118,24 +121,34 @@ public sealed class MainForm : Form
             var id = ps["id"]?.ToString() ?? $"p{order}";
             var title = ps["title"]?.ToString() ?? id;
             var headers = (ps["labels"] as JsonArray)?.Select(x => x?.ToString() ?? "").ToArray() ?? Array.Empty<string>();
+            // Panels are built lazily on first selection so cold start only constructs the visible tab.
+            _panelDefs[id] = (title, headers);
+            // Data lives in the left sidebar drawer, not in the tab strip.
+            if (id == "health") continue;
             var tab = new TabPage(title) { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
             _tabs.TabPages.Add(tab);
             _tabPages[id] = tab;
-            // Panels are built lazily on first selection so cold start only constructs the visible tab.
-            _panelDefs[id] = (title, headers);
             order++;
         }
-        // Desk Guide tab shell only; its text panel is built on first selection.
-        var guideTab = new TabPage("Desk Guide") { BackColor = UiTokens.Canvas, ForeColor = UiTokens.Ink };
-        _tabs.TabPages.Add(guideTab);
-        _tabPages["guide"] = guideTab;
         ApplySavedTabOrder();
 
-        Controls.Add(_tabs);
+        var sidebar = new Panel { Dock = DockStyle.Left, Width = 96, BackColor = UiTokens.Toolbar, Padding = new Padding(8, 10, 8, 8) };
+        _dataButton = MakeSidebarButton("Data");
+        _dataButton.AccessibleName = "Data";
+        _dataButton.Click += (_, _) => ToggleDataDrawer();
+        sidebar.Controls.Add(_dataButton);
+        _dataDrawer = new Panel { Dock = DockStyle.Left, Width = 560, BackColor = UiTokens.Canvas, Visible = false };
+        var content = new Panel { Dock = DockStyle.Fill, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
+        content.Controls.Add(_tabs);
+
+        Controls.Add(content);
+        Controls.Add(_dataDrawer);
+        Controls.Add(sidebar);
         Controls.Add(topBar);
         _tabs.SelectedIndexChanged += (_, _) =>
         {
             if (!_panelsReady) return;
+            if (_drawerOpen) CloseDataDrawer();
             var id = SyncSelectedPanelFromTab();
             if (id is not null)
             {
@@ -294,10 +307,44 @@ public sealed class MainForm : Form
         return File.Exists(p) ? JsonNode.Parse(File.ReadAllText(p)) ?? new JsonObject() : new JsonObject();
     }
 
-    private string LoadGuideText()
+    private static Button MakeSidebarButton(string text)
     {
-        var p = Path.Combine(AppContext.BaseDirectory, "guide.txt");
-        return File.Exists(p) ? File.ReadAllText(p) : "Guide content unavailable";
+        var b = new Button
+        {
+            Text = text, Dock = DockStyle.Top, Height = 34, FlatStyle = FlatStyle.Flat,
+            BackColor = UiTokens.Toolbar, ForeColor = UiTokens.Ink, Font = UiTokens.ButtonFont,
+            Cursor = Cursors.Hand, TabStop = true,
+        };
+        b.FlatAppearance.BorderSize = 0;
+        b.FlatAppearance.MouseOverBackColor = UiTokens.TabHover;
+        return b;
+    }
+
+    private void ToggleDataDrawer()
+    {
+        if (_drawerOpen) CloseDataDrawer();
+        else OpenDataDrawer();
+    }
+
+    private void OpenDataDrawer()
+    {
+        if (_drawerOpen) return;
+        _drawerOpen = true;
+        _dataDrawer.Visible = true;
+        _dataButton.BackColor = UiTokens.Surface;
+        _dataButton.ForeColor = UiTokens.Accent;
+        _selectedPanel = "health";
+        EnsurePanel("health");
+        RefreshCurrentPanel(true);
+    }
+
+    private void CloseDataDrawer()
+    {
+        if (!_drawerOpen) return;
+        _drawerOpen = false;
+        _dataDrawer.Visible = false;
+        _dataButton.BackColor = UiTokens.Toolbar;
+        _dataButton.ForeColor = UiTokens.Ink;
     }
 
     private static long ReadSeq(JsonNode view)
@@ -439,37 +486,21 @@ public sealed class MainForm : Form
         return id;
     }
 
-    private void EnsureGuideTab()
-    {
-        if (!_tabPages.TryGetValue("guide", out var guideTab) || guideTab.Controls.Count > 0) return;
-        var guideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, RowCount = 2, ColumnCount = 1, BackColor = UiTokens.Canvas, Padding = new Padding(16, 12, 16, 12) };
-        guideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
-        guideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var guideHeader = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = UiTokens.Canvas, Margin = new Padding(0) };
-        guideHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 24));
-        guideHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var guideGrip = new DragGrip { Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 4, 4, 0) };
-        guideHeader.Controls.Add(guideGrip, 0, 0);
-        guideHeader.Controls.Add(new Label { Text = "Desk Guide", Dock = DockStyle.Fill, Font = UiTokens.Heading, ForeColor = UiTokens.Ink, TextAlign = ContentAlignment.MiddleLeft }, 1, 0);
-        guideLayout.Controls.Add(guideHeader, 0, 0);
-        guideLayout.Controls.Add(new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body, BorderStyle = BorderStyle.FixedSingle, Text = LoadGuideText() }, 0, 1);
-        guideTab.Controls.Add(guideLayout);
-        WireGrip(guideGrip, "guide");
-    }
-
     private DeskPanelView? EnsurePanel(string id)
     {
         if (string.IsNullOrEmpty(id)) return null;
-        if (id == "guide") { EnsureGuideTab(); return null; }
         if (_panels.TryGetValue(id, out var existing)) return existing;
-        if (!_tabPages.TryGetValue(id, out var tab) || !_panelDefs.TryGetValue(id, out var def)) return null;
+        if (!_panelDefs.TryGetValue(id, out var def)) return null;
+        Control? host = null;
+        if (id == "health") host = _dataDrawer;
+        else if (_tabPages.TryGetValue(id, out var tab)) host = tab;
+        if (host is null) return null;
         var view = new DeskPanelView(id, def.Title, def.Headers);
-        view.DismissRequested += OnDismiss;
         view.DrilldownRequested += OnDrilldown;
         view.ExpiryChanged += OnExpiryChanged;
         view.ModelChanged += model => SendModelChange(id, model);
-        tab.Controls.Add(view);
-        WireGrip(view.DragHandle, id);
+        host.Controls.Add(view);
+        if (id != "health") WireGrip(view.DragHandle, id);
         _panels[id] = view;
         return view;
     }
@@ -498,7 +529,7 @@ public sealed class MainForm : Form
     {
         _selectedProduct = product;
         _selectedExpiry = "";
-        _productNotes[product] = $"Calibrating {product} from TqSdk...";
+        _productNotes[product] = $"Calibrating {product}...";
         RefreshCurrentPanel(true);
         UpdateStatusBar();
         _ = _socket.SendAsync(JsonSerializer.Serialize(new { type = "registry_select", symbol = product, value = product, action = "select", source }));
@@ -680,8 +711,14 @@ public sealed class MainForm : Form
 
     private void SwitchPanel(string id)
     {
+        if (id == "health")
+        {
+            OpenDataDrawer();
+            return;
+        }
         if (_tabPages.TryGetValue(id, out var tab))
         {
+            if (_drawerOpen) CloseDataDrawer();
             _tabs.SelectedTab = tab;
             _selectedPanel = id;
             EnsurePanel(id);
@@ -705,9 +742,9 @@ public sealed class MainForm : Form
         if (keyData == (Keys.Control | Keys.C)) { CopyActive(); return true; }
         if (keyData == (Keys.Control | Keys.S)) { SaveCsv(); return true; }
         if (keyData == Keys.F5) { _ = _socket.SendAsync("{\"type\":\"command\",\"value\":\"RUN\"}"); return true; }
-        if (keyData >= Keys.F1 && keyData <= Keys.F9)
+        if (keyData >= Keys.F1 && keyData <= Keys.F6)
         {
-            string[] ids = { "vol", "skew", "spread", "greeks", "candidates", "health", "guide" };
+            string[] ids = { "vol", "skew", "spread", "greeks", "candidates", "health" };
             SwitchPanel(ids[keyData - Keys.F1]);
             return true;
         }
@@ -727,14 +764,6 @@ public sealed class MainForm : Form
         using var dlg = new SaveFileDialog { Filter = "CSV files|*.csv", FileName = $"{_selectedPanel}.csv" };
         if (dlg.ShowDialog(this) == DialogResult.OK)
             File.WriteAllText(dlg.FileName, ExportRules.ToCsv(table.Item1, table.Item2));
-    }
-
-    private void OnDismiss(string composite, string product)
-    {
-        var parts = composite.Split('|');
-        var preset = parts.Length > 1 ? parts[1].Replace(' ', '_').ToLowerInvariant() : "";
-        var key = $"{product}:{preset}";
-        _ = _socket.SendAsync(JsonSerializer.Serialize(new { type = "dismiss_trade", key, reason = "Desktop dismiss" }));
     }
 
     private void OnDrilldown(string product)

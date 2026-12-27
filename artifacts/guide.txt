@@ -1,6 +1,6 @@
 This terminal reads the TqSdk option chain for one futures product and fits a volatility surface to it. The dropdown covers all 90 domestic tickers, and every commodity product calibrates through TqSdk: TqSdk supplies each option contract's expiry, multiplier and session times, so picking a ticker such as SM or RI runs the same pipeline as SC. Financial futures from CFFEX stay outside scope.
 
-Start on the Data tab. Check the source and time of the last run before you trust any number. A source of exchange_http means the exchange official daily files won the race against TqSdk; tqsdk means TqSdk returned first. A slow cycle that still produced plausible prices is worth a second look.
+Open Data from the left sidebar before you trade. Check the source and time of the last run before you trust any number. A source of exchange_http means the exchange official daily files won the race against TqSdk; tqsdk means TqSdk returned first. A slow cycle that still produced plausible prices is worth a second look.
 
 Vol Surface opens first and is the main working tab. For each listed expiry you see tenor in days, ATM implied vol, skew, strike count and the model that fitted the slice. Pick an expiry row to move the smile and the surface heatmap to that expiry. The model dropdown switches calibration between Auto, SABR, SVI and the vollib models BLACK, BLACK_SCHOLES and BLACK_SCHOLES_MERTON. Auto fits SABR on short tenors and thin strike sets, and SVI on liquid far slices. The VRP table below the expiry list compares constant-maturity ATM implied vol with matching realised vol; VRP is implied divided by realised minus one, and negative values are normal in commodities.
 
@@ -8,10 +8,10 @@ Skew shows the 25 delta risk reversal, its own z-score, the 90 minus 30 day ATM 
 
 Spread Desk lists calendar futures pairs as near minus far, with the daily change, 20 day z-score, curve shape and price basis. Z-scores use past sessions only and need the minimum history.
 
-Greeks runs a DeltaLab delta-hedge backtest on TqSdk daily closes. An at-the-money call is held short or long over the last 21 trading sessions and hedged by a fixed daily rule and a half-sigma band. The summary shows option PnL, hedge PnL, total PnL, hedging error, cost, worst drawdown and number of hedge trades. The daily table lists spot, option value, delta, hedge position and cumulative PnL, and the chart tracks cumulative PnL per strategy.
+Greeks runs a DeltaLab delta-hedge backtest on TqSdk daily closes. An at-the-money call is held short or long over the last 21 trading sessions and hedged by a fixed daily rule and a half-sigma band. The summary shows option PnL, hedge PnL, total PnL, hedging error, cost, worst drawdown and number of hedge trades. The daily table lists spot, option value, delta, hedge position and cumulative PnL. A sidebar on the Greeks tab switches the chart between cumulative PnL, underlying price, delta position, gamma, vega and theta, the same views as the DeltaLab desktop app.
 
-Candidates ranks research prompts from vol, skew, term and spread z-scores and names the richest wing. A row stays until it normalises or you dismiss it with a reason. Candidates are prompts for review and never orders.
+Candidates ranks research prompts from vol, skew, term and spread z-scores and names the richest wing. A row stays until it normalises. Candidates are prompts for review and never orders.
 
-Keys: F1 to F8 switch tabs, Ctrl+K focus the ticker box, Ctrl+C copies the active table, Ctrl+S saves it as CSV, and F5 runs the watchlist. Drag a column header or a row to reorder, click a column header to rank the table by that column, type in the filter box under each column to narrow rows, and drag a tab to change tab order.
+Keys: F1 to F6 switch tabs (F6 opens Data), Ctrl+K focuses the ticker box, Ctrl+C copies the active table, Ctrl+S saves it as CSV, and F5 runs the watchlist. Drag a column header or a row to reorder, click a column header to rank the table by that column, and drag a tab to change tab order.
 
 Escalate on red health, exchange IV or delta checks outside tolerance, a limit-locked chain, a model switch, or a wide gap between implied and realised vol that you cannot explain from the curve. The colour convention comes from settings, so check it before reading the sign of any PnL.

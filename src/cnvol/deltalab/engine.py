@@ -73,7 +73,15 @@ class DeltaLabEngine:
             summary_rows.append([name, _fmt(res["option_pnl"], 3), _fmt(res["hedge_pnl"], 3), _fmt(res["total_pnl"], 3),
                                  _fmt(res["hedging_error"], 3), _fmt(res["total_tc"], 3),
                                  _fmt(res["max_drawdown"], 3), str(res["hedge_count"])])
-            chart_series.append({"name": name, "cum_pnl": [round(float(x), 4) for x in res["cumulative_pnl"].tolist()]})
+            chart_series.append({
+                "name": name,
+                "cum_pnl": [round(float(x), 4) for x in res["cumulative_pnl"].tolist()],
+                "delta_target": [round(float(x), 4) for x in (res["delta"] * 1.0 * pos).tolist()],
+                "shares": [round(float(x), 4) for x in res["shares"].tolist()],
+                "gamma": [round(float(x), 6) for x in res["gamma"].tolist()],
+                "vega": [round(float(x), 6) for x in res["vega"].tolist()],
+                "theta": [round(float(x), 6) for x in res["theta"].tolist()],
+            })
         if first_res is not None:
             for i in range(len(dates)):
                 daily_rows.append([dates[i], _fmt(prices[i], 2), _fmt(first_res["opt_value"][i], 3),
