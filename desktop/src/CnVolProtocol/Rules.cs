@@ -63,7 +63,8 @@ public static class CommandParser
     public static readonly IReadOnlyDictionary<string, string> PanelMnemonics = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["SURF"] = "vol", ["VOL"] = "vol", ["VRP"] = "vrp", ["SKEW"] = "skew", ["SPRD"] = "spread",
-        ["GREEKS"] = "greeks", ["CAND"] = "candidates", ["HLTH"] = "health", ["HEALTH"] = "health"
+        ["GREEKS"] = "greeks", ["CAND"] = "candidates", ["HLTH"] = "health", ["HEALTH"] = "health",
+        ["BASIS"] = "basis"
     };
 
     public static CommandIntent Parse(string? input)

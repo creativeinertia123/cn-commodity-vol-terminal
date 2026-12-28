@@ -21,7 +21,7 @@ WIRE_VERSION = "1.0.0"
 
 @dataclass
 class ClientSub:
-    panels: set[str] = field(default_factory=lambda: {"vol", "skew", "spread", "greeks", "candidates", "health"})
+    panels: set[str] = field(default_factory=lambda: {"vol", "skew", "spread", "greeks", "candidates", "health", "basis"})
     products: set[str] | None = None
     seq: int = 0
 
@@ -41,6 +41,7 @@ class EngineHub:
         self.state_lock = threading.RLock()
         self.pending_push = False
         self.saved_file = self.service.state_dir / "saved_spreads.json"
+        self._basis_task: asyncio.Task | None = None
 
     def _filter_ops_for(self, ops: list[dict[str, Any]], sub: ClientSub) -> list[dict[str, Any]]:
         out = []
@@ -198,6 +199,17 @@ class EngineHub:
             rows = await self._run_blocking(self._compute_drilldown, prod, expiry)
             await ws.send(json.dumps({"type": "drilldown", "product": prod, "expiry": expiry, "rows": rows}, ensure_ascii=False))
             return
+        if mtype == "basis_refresh":
+            await self.refresh_basis()
+            return
+
+    async def refresh_basis(self) -> dict[str, Any]:
+        from .openctp import build_basis_table
+        res = await asyncio.to_thread(build_basis_table, self.service.openctp)
+        with self.state_lock:
+            self.service.state["basis"] = res
+        await self.broadcast_diff()
+        return {k: res.get(k) for k in ("source", "count", "updated_at", "error")}
 
     def _compute_drilldown(self, product: str, expiry: str) -> list[list[str]]:
         from .pipeline import fmt
@@ -250,6 +262,7 @@ class EngineHub:
 
     async def background_loop(self, run_scheduler: bool = True) -> None:
         last_sched = 0.0
+        last_basis = 0.0
         sched_task: asyncio.Task | None = None
         while True:
             try:
@@ -258,6 +271,11 @@ class EngineHub:
                     last_sched = now
                     if sched_task is None or sched_task.done():
                         sched_task = asyncio.create_task(asyncio.to_thread(self._scheduler_tick))
+                # OpenCTP basis refresh every 5 minutes, off the event loop so diffs keep flowing.
+                if last_basis == 0.0 or (now - last_basis >= 300.0):
+                    last_basis = now
+                    if self._basis_task is None or self._basis_task.done():
+                        self._basis_task = asyncio.create_task(self.refresh_basis())
                 # Diff check every 1 s so committed state pushes to desktop within the 1 s push budget.
                 await self.broadcast_diff()
             except Exception as exc:

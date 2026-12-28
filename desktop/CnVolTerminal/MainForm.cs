@@ -58,7 +58,7 @@ public sealed class MainForm : Form
         Directory.CreateDirectory(_cacheDir);
         _cacheFile = Path.Combine(_cacheDir, "view_cache.json");
 
-        Text = "RB Vol Terminal";
+        Text = "RB Terminal";
         Icon = AppIcon.Load();
         BackColor = UiTokens.Canvas;
         ForeColor = UiTokens.Ink;
@@ -372,7 +372,7 @@ public sealed class MainForm : Form
     private void OnConnectionChanged(bool connected)
     {
         if (connected)
-            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.3.0\",\"panels\":[\"vol\",\"skew\",\"spread\",\"greeks\",\"candidates\",\"health\"]}");
+            _ = _socket.SendAsync("{\"type\":\"hello\",\"client_version\":\"1.3.0\",\"panels\":[\"vol\",\"skew\",\"spread\",\"greeks\",\"candidates\",\"health\",\"basis\"]}");
         try
         {
             BeginInvoke(() => { _engineConnected = connected; UpdateStatusBar(); });
@@ -742,9 +742,9 @@ public sealed class MainForm : Form
         if (keyData == (Keys.Control | Keys.C)) { CopyActive(); return true; }
         if (keyData == (Keys.Control | Keys.S)) { SaveCsv(); return true; }
         if (keyData == Keys.F5) { _ = _socket.SendAsync("{\"type\":\"command\",\"value\":\"RUN\"}"); return true; }
-        if (keyData >= Keys.F1 && keyData <= Keys.F6)
+        if (keyData >= Keys.F1 && keyData <= Keys.F7)
         {
-            string[] ids = { "vol", "skew", "spread", "greeks", "candidates", "health" };
+            string[] ids = { "vol", "skew", "spread", "greeks", "candidates", "health", "basis" };
             SwitchPanel(ids[keyData - Keys.F1]);
             return true;
         }

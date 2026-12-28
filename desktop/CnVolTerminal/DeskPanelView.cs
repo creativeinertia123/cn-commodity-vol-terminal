@@ -68,7 +68,7 @@ public sealed class DeskPanelView : UserControl
                 BackColor = UiTokens.Surface, ForeColor = UiTokens.Ink, Font = UiTokens.Body,
                 Margin = new Padding(4, 5, 0, 2), AccessibleName = "Vol model"
             };
-            _modelBox.Items.AddRange(new object[] { "AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON" });
+            _modelBox.Items.AddRange(new object[] { "AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON", "HESTON", "PDE", "FOURIER", "BINOMIAL" });
             _modelBox.SelectedIndex = 0;
             _modelBox.SelectedIndexChanged += (_, _) =>
             {
@@ -252,7 +252,7 @@ public sealed class DeskPanelView : UserControl
         var pv = _lastProductView?[_panelId] as JsonObject;
         if (!string.IsNullOrEmpty(selectedExpiry)) _selectedExpiry = selectedExpiry;
         string emptyTitle = "", emptyDetail = "";
-        bool globalPanel = _panelId is "health" or "candidates";
+        bool globalPanel = _panelId is "health" or "candidates" or "basis";
         if (_lastProductView is null && !globalPanel)
         {
             emptyTitle = $"No calibrated state for {product}";
@@ -318,6 +318,9 @@ public sealed class DeskPanelView : UserControl
                     break;
                 case "health":
                     Put(_gridOrder[0], PanelJson.RootRows(root, "health_rows"));
+                    break;
+                case "basis":
+                    Put(_gridOrder[0], PanelJson.RootRows(root, "basis_rows"));
                     break;
             }
         }

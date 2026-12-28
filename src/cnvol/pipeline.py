@@ -20,6 +20,7 @@ from .deltalab import DeltaLabEngine
 from .desk import DeskEngine
 from .greeks import GreeksEngine
 from .master import ContractMaster, TickerValidator
+from .openctp import BASIS_HEADERS, OpenCtpClient
 from .parallel_pool import DriverWorkerPool
 from .tqdata import TQ_DOC_CITATION, tq_pid
 from .research import EvidenceLedger, validate_task
@@ -153,6 +154,7 @@ class VolTerminalService:
         self.structures = StructuresEngine(self.structures_cfg, self.budgets, self.products)
         self.desk = DeskEngine(self.products, self.router, self.state_dir)
         self.deltalab = DeltaLabEngine()
+        self.openctp = OpenCtpClient()
         self._product_locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
         self._last_snapshots: dict[str, dict[str, Any]] = {}
@@ -293,12 +295,12 @@ class VolTerminalService:
             surface = self.calibration.run(product, snap, as_of_iso, prior_state=prior_surface, budgets=self.budgets,
                                            model_choice=self.vol_models.get(product, "AUTO"))
             timings["calibration_ms"] = (time.perf_counter() - t0) * 1000.0
-            # Overlap TqSdk historical own-history seed pull with spread/greeks stages on driver threads.
+            # The TqSdk historical seed shares the process-worker pool with the kline stages, so it starts
+            # only after spread, greeks and the hedge backtest have their kline pulls; running it earlier
+            # starved those stages into timeouts (and an empty hedge history).
             from concurrent.futures import ThreadPoolExecutor as _TPE
             if getattr(self, "_overlap_exec", None) is None:
                 self._overlap_exec = _TPE(max_workers=4, thread_name_prefix="seed-overlap")
-            t_seed_sub = time.perf_counter()
-            seed_future = self._overlap_exec.submit(self._get_desk_tq_seed, product, snap, surface, as_of_iso)
             t0 = time.perf_counter()
             spread = self.spreads.run(product, as_of, snap, self.router, limit_locked=False)
             timings["spread_ms"] = (time.perf_counter() - t0) * 1000.0
@@ -312,9 +314,11 @@ class VolTerminalService:
             t0 = time.perf_counter()
             hedge = self.deltalab.run(product, surface, self.router, as_of_iso)
             timings["deltalab_ms"] = (time.perf_counter() - t0) * 1000.0
+            t_seed_sub = time.perf_counter()
+            seed_future = self._overlap_exec.submit(self._get_desk_tq_seed, product, snap, surface, as_of_iso)
             t0 = time.perf_counter()
             try:
-                seed_recs, seed_meta = seed_future.result(timeout=75.0)
+                seed_recs, seed_meta = seed_future.result(timeout=150.0)
             except Exception as exc_seed:
                 seed_recs, seed_meta = [], {"error": f"{type(exc_seed).__name__}: {str(exc_seed)[:160]}"}
             desk = self.desk.run(product, surface, spread, as_of_iso, tq_history_seed=seed_recs, tq_seed_meta=seed_meta)
@@ -793,9 +797,13 @@ def build_view_state(full_state: dict[str, Any], panel_specs: dict[str, Any]) ->
                    for p, st in sorted(full_state.get("products", {}).items())]
     reg_opts = full_state.get("registry_options") or []
     release_info = full_state.get("release_review") or {"release_approved_aggregate": False, "block_reason": "HUMAN_REVIEW_REQUIRED"}
+    basis = full_state.get("basis") or {}
+    basis_meta = {"headers": basis.get("headers") or list(BASIS_HEADERS), "updated_at": basis.get("updated_at"),
+                  "source": basis.get("source", "openctp"), "error": basis.get("error"), "count": basis.get("count", 0)}
     return clean_json({"schema_version": SCHEMA_VERSION, "seq": int(full_state.get("seq", 0)),
                        "updated_at": full_state.get("updated_at"), "products": products_view,
                        "registry_options": reg_opts, "release_review": release_info,
                        "health_rows": health_rows, "candidate_index": global_candidates,
+                       "basis_rows": basis.get("rows") or [], "basis_meta": basis_meta,
                        "alerts": full_state.get("alerts", [])[:30], "versions": full_state.get("versions", {}),
                        "engine_status": "Connected" if products_view else "Awaiting TqSdk run"})

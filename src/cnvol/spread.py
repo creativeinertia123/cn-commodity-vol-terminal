@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import date, datetime
 from itertools import combinations
 from typing import Any
@@ -68,10 +69,18 @@ class SpreadDeskEngine:
         hist_by_sym: dict[str, dict[str, dict[str, Any]]] = {}
         kline_stats = None
         if hasattr(router, "futures_kline_batch"):
+            from .sources import canonical_to_tq_futures
             req_items = []
             for s in active_syms:
                 fm = fut_meta_by_canon.get(s) or {}
-                req_items.append({"key": s, "tq_symbol": fm.get("tq_symbol") or s,
+                tq_symbol = fm.get("tq_symbol")
+                if not tq_symbol:
+                    # exchange_http futures metadata arrives without a TqSdk symbol; map the canonical code.
+                    try:
+                        tq_symbol = canonical_to_tq_futures(s, self.products)[0]
+                    except Exception:
+                        tq_symbol = s
+                req_items.append({"key": s, "tq_symbol": tq_symbol,
                                   "data_length": max(hist_len + 8, 130),
                                   "max_date": None if live_prices_active else trade_date.isoformat()})
             try:
@@ -81,7 +90,12 @@ class SpreadDeskEngine:
             except Exception:
                 hist_by_sym = {}
         if not hist_by_sym or all(not v for v in hist_by_sym.values()):
+            # Bounded fallback: a contended worker pool must not turn one missing batch into minutes of wait.
+            fallback_deadline = time.perf_counter() + 45.0
             for s in active_syms:
+                if time.perf_counter() >= fallback_deadline:
+                    hist_by_sym.setdefault(s, {})
+                    continue
                 try:
                     bars = router.futures_kline(s, end=None if live_prices_active else trade_date.isoformat())
                     hist_by_sym[s] = {b["date"]: b for b in bars if b["date"] <= trade_date.isoformat()}

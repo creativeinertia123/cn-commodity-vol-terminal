@@ -187,11 +187,13 @@ class SourceRouter:
         from . import exchange_http as _exhttp
         q: _queue.Queue = _queue.Queue()
         as_of_date = parse_ts(payload["as_of_iso"]).astimezone(TZ_SHANGHAI).date()
+        # The losing TqSdk branch is abandoned; this flag stops it from submitting more pool work.
+        tq_cancel = threading.Event()
 
         def _run_tq() -> None:
             t = time.perf_counter()
             try:
-                r = self._fetch_chain_phases(payload)
+                r = self._fetch_chain_phases(payload, cancel=tq_cancel)
                 q.put(("tqsdk", r, (time.perf_counter() - t) * 1000.0, None))
             except Exception as exc:  # noqa: BLE001
                 q.put(("tqsdk", None, (time.perf_counter() - t) * 1000.0, f"{type(exc).__name__}: {str(exc)[:200]}"))
@@ -220,6 +222,10 @@ class SourceRouter:
             results[name] = {"res": res, "ms": ms, "err": err}
             if res and res.get("ok") and res.get("rows"):
                 winner = name
+                # Stop the losing TqSdk branch so it does not keep the shared worker pool and TqSdk sessions busy
+                # while Greeks and spread history still need kline pulls on that pool.
+                if winner == "exchange_http":
+                    tq_cancel.set()
                 break
         duration_ms = (time.perf_counter() - t0) * 1000.0
         race_log = {k: {"ok": bool(v["res"] and v["res"].get("ok")), "elapsed_ms": round(v["ms"], 1),
@@ -262,7 +268,7 @@ class SourceRouter:
                             "browser_ua_first_attempt": True, "race_winner": "exchange_http"})
         return rows, meta, attempts
 
-    def _fetch_chain_phases(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _fetch_chain_phases(self, payload: dict[str, Any], cancel: threading.Event | None = None) -> dict[str, Any]:
         """Partitioned Spark-like map over TqSdk: discovery, option discovery, then quote/meta/settlement/greeks chunks."""
         t_start = time.perf_counter()
         product = str(payload["product"]).upper()
@@ -277,6 +283,7 @@ class SourceRouter:
         if pool is None:
             own_pool = DriverWorkerPool(max_workers=2, name="cnvol-chain")
             pool = own_pool
+        cancelled = lambda: bool(cancel is not None and cancel.is_set())  # noqa: E731
         try:
             t0 = time.perf_counter()
             try:
@@ -285,6 +292,9 @@ class SourceRouter:
                 return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:240]}", "worker_timings_ms": timings,
                         "attempts": [{"source": "tqsdk", "ok": False, "reason": type(exc).__name__}]}
             timings["discovery_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+            if cancelled():
+                return {"ok": False, "error": "cancelled_after_exchange_http_win", "worker_timings_ms": timings,
+                        "attempts": [{"source": "tqsdk", "ok": False, "reason": "cancelled"}]}
             if not isinstance(fut_block, dict) or not fut_block.get("ok"):
                 err = (fut_block or {}).get("error") if isinstance(fut_block, dict) else str(fut_block)
                 return {"ok": False, "error": str(err)[:300], "worker_timings_ms": timings,
@@ -301,20 +311,31 @@ class SourceRouter:
                     option_syms.extend(r.get("option_syms") or [])
             option_syms = list(dict.fromkeys(option_syms))
             timings["option_discovery_ms"] = round((time.perf_counter() - t0) * 1000.0, 1)
+            if cancelled():
+                return {"ok": False, "error": "cancelled_after_exchange_http_win", "worker_timings_ms": timings,
+                        "attempts": [{"source": "tqsdk", "ok": False, "reason": "cancelled"}]}
 
             t0 = time.perf_counter()
             tasks: list[tuple[str, Any]] = []
+            sample = select_tq_greeks_sample(option_syms) if payload.get("include_tq_greeks", True) else []
             for i in range(0, len(option_syms), 200):
+                if cancelled():
+                    break
                 tasks.append(("q", pool.submit(worker_chain_quotes, {
                     "symbols": option_syms[i:i + 200], "use_intraday": use_intraday,
                     "quote_timeout_s": payload.get("quote_timeout_s", 15.0)})))
             for i in range(0, len(option_syms), 1000):
+                if cancelled():
+                    break
                 tasks.append(("m", pool.submit(worker_chain_symbol_info, {"symbols": option_syms[i:i + 1000]})))
             for i in range(0, len(option_syms), 20):
+                if cancelled():
+                    break
                 tasks.append(("s", pool.submit(worker_chain_settlement, {
                     "symbols": option_syms[i:i + 20], "trade_date": payload["trade_date"]})))
-            sample = select_tq_greeks_sample(option_syms) if payload.get("include_tq_greeks", True) else []
             for i in range(0, len(sample), 100):
+                if cancelled():
+                    break
                 tasks.append(("g", pool.submit(worker_chain_greeks, {"symbols": sample[i:i + 100]})))
             quote_records: list[dict[str, Any]] = []
             meta_records: list[dict[str, Any]] = []
@@ -322,13 +343,33 @@ class SourceRouter:
             settle_errors: list[str] = []
             tq_delta: dict[str, float] = {}
             deadline = time.perf_counter() + 90.0
-            for kind, fut in tasks:
-                try:
-                    r = fut.result(timeout=max(0.5, deadline - time.perf_counter()))
-                except Exception as exc:  # noqa: BLE001
-                    if len(settle_errors) < 12:
-                        settle_errors.append(f"fanout_{kind}: {type(exc).__name__}")
-                    continue
+            for idx, (kind, fut) in enumerate(tasks):
+                r = None
+                while True:
+                    if cancelled():
+                        break
+                    try:
+                        r = fut.result(timeout=min(1.0, max(0.05, deadline - time.perf_counter())))
+                        break
+                    except TimeoutError:
+                        if not fut.done():
+                            if time.perf_counter() >= deadline:
+                                if len(settle_errors) < 12:
+                                    settle_errors.append(f"fanout_{kind}: TimeoutError")
+                                break
+                            continue
+                        if len(settle_errors) < 12:
+                            settle_errors.append(f"fanout_{kind}: TimeoutError")
+                        break
+                    except Exception as exc:  # noqa: BLE001
+                        if len(settle_errors) < 12:
+                            settle_errors.append(f"fanout_{kind}: {type(exc).__name__}")
+                        break
+                if cancelled():
+                    # Drop queued fan-out work so the shared pool stays free for the stages still to run.
+                    for _, pending in tasks[idx:]:
+                        pending.cancel()
+                    break
                 if not isinstance(r, dict):
                     continue
                 if kind == "q":
@@ -366,15 +407,23 @@ class SourceRouter:
         if hit and time.time() - hit[0] < 900:
             rows = hit[1]
         else:
-            payload = {"items": [{"key": key, "tq_symbol": tq_sym, "data_length": 121, "max_date": end}]}
-            res = self._run_pool(worker_kline_partition, [payload], timeout_s=25.0)[0]
-            if isinstance(res, Exception):
-                raise RuntimeError(f"TqSdk kline worker failed for {symbol}: {type(res).__name__}: {str(res)[:160]}")
-            rows = (res.get("bars") or {}).get(key, [])
-            with self._kline_lock:
-                self._kline_cache[cache_key] = (time.time(), rows)
-        self._log_call({"tool": "tqsdk.get_kline_serial", "symbol": key, "ok": True,
-                        "duration_ms": round((time.perf_counter() - t0) * 1000.0, 1), "bars": len(rows)})
+            rows = []
+            # Two attempts: a TqSdk session left busy by an abandoned chain race can miss the first short deadline.
+            for attempt in range(2):
+                payload = {"items": [{"key": key, "tq_symbol": tq_sym, "data_length": 121, "max_date": end,
+                                      "deadline_s": 30.0}]}
+                res = self._run_pool(worker_kline_partition, [payload], timeout_s=40.0)[0]
+                if isinstance(res, Exception):
+                    raise RuntimeError(f"TqSdk kline worker failed for {symbol}: {type(res).__name__}: {str(res)[:160]}")
+                rows = (res.get("bars") or {}).get(key, [])
+                self._log_call({"tool": "tqsdk.get_kline_serial", "symbol": key, "ok": True, "attempt": attempt + 1,
+                                "duration_ms": round((time.perf_counter() - t0) * 1000.0, 1), "bars": len(rows)})
+                if rows:
+                    break
+            # An empty pull is never cached: a busy TqSdk session must not poison later stages and runs.
+            if rows:
+                with self._kline_lock:
+                    self._kline_cache[cache_key] = (time.time(), rows)
         out = list(rows)
         if start:
             out = [r for r in out if r["date"] >= start]
@@ -389,7 +438,7 @@ class SourceRouter:
             return {}, {"partitions": 0, "elapsed_ms": 0.0}
         parts = [items[i:i + max(1, chunk_size)] for i in range(0, len(items), max(1, chunk_size))]
         payloads = [{"items": c, "partition_index": i} for i, c in enumerate(parts)]
-        results = self._run_pool(worker_kline_multi, payloads, timeout_s=45.0)
+        results = self._run_pool(worker_kline_multi, payloads, timeout_s=90.0)
         merged: dict[str, list[dict[str, Any]]] = {}
         errors, worker_ms, pids = [], [], []
         for r in results:

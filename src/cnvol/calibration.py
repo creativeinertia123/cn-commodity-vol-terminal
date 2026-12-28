@@ -10,6 +10,7 @@ import numpy as np
 from .pricing import black76_vega, invert_tree_iv, lr_price_grid, lr_price_scalar
 from .smile import (BlendedSurface, VOLLIB_MODELS, _sabr_fit, _svi_fit, chain_fingerprint,
                     eval_model_slice, fit_vollib_smile)
+from .volmodels import NUMERIC_MODELS, fit_heston_smile, fit_numeric_smile
 from .util import ROOT, clean_json, load_json, sha256_json
 
 
@@ -24,7 +25,8 @@ class CalibrationEngine:
         self.budgets = load_json(budgets) if isinstance(budgets, str) else (budgets or load_json(ROOT / "config/budgets.json"))
         self.contract = research_contract or load_json(ROOT / "config/research_contract.json")
 
-    MODELS = ("AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON")
+    MODELS = ("AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON",
+              "HESTON", "PDE", "FOURIER", "BINOMIAL")
 
     def run(self, product: str, snapshot: dict[str, Any], as_of_iso: str, prior_state: dict[str, Any] | None = None,
             r: float = 0.02, budgets: dict[str, Any] | None = None, model_choice: str = "AUTO") -> dict[str, Any]:
@@ -114,7 +116,7 @@ class CalibrationEngine:
                     rmse = None
                     extra = {"carry_reason": "INSUFFICIENT_STRIKES_FLAT_SLICE"}
                     fit_ms = 0.0
-                elif choice in VOLLIB_MODELS:
+                elif choice in VOLLIB_MODELS or choice in NUMERIC_MODELS or choice == "HESTON":
                     vols_w = np.array([max(1.0, float(x.get("volume") or 1.0)) for x in rowsv])
                     vega_w = black76_vega(np.full(strikes_n, F), Kv, np.full(strikes_n, T), r, ivv)
                     weights = np.maximum(vega_w, 1e-6) * np.sqrt(vols_w)
@@ -122,17 +124,30 @@ class CalibrationEngine:
                     model = choice
                     fallback_reason = None
                     try:
-                        sfit = fit_vollib_smile(model, F, T, Kv, P[valid], C[valid], weights, r)
-                        params = sfit["params"]
-                        rmse = sfit["rmse_vol"]
-                        extra = {"vollib_model": params["vollib_model"]}
+                        if choice == "HESTON":
+                            sfit = fit_heston_smile(F, T, r, Kv, ivv, weights,
+                                                    prior if prior and prior.get("model") == "HESTON" else None,
+                                                    restart_cap=int(budgets.get("restart_cap", 3)))
+                            params = dict(sfit["params"], r=float(r))
+                            rmse = sfit["rmse_vol"]
+                            extra = {"heston_params": clean_json(sfit["params"])}
+                        elif choice in NUMERIC_MODELS:
+                            sfit = fit_numeric_smile(choice, F, T, Kv, P[valid], C[valid], weights, r)
+                            params = sfit["params"]
+                            rmse = sfit["rmse_vol"]
+                            extra = {"numeric_model": params["numeric_model"]}
+                        else:
+                            sfit = fit_vollib_smile(model, F, T, Kv, P[valid], C[valid], weights, r)
+                            params = sfit["params"]
+                            rmse = sfit["rmse_vol"]
+                            extra = {"vollib_model": params["vollib_model"]}
                     except Exception as exc:
                         fallback_reason = f"{type(exc).__name__}: {str(exc)[:140]}"
                         sfit = _sabr_fit(F, T, Kv, ivv, weights, prior if prior and prior.get("model") == "SABR" else None, budgets, cfg.get("sabr_max_tenor", 55))
                         model = "SABR"
                         params = {k: v for k, v in sfit.items() if k not in ("model", "rmse_vol")}
                         rmse = sfit["rmse_vol"]
-                        extra = {"carry_reason": fallback_reason or f"VOLLIB_{choice}_FALLBACK_SABR"}
+                        extra = {"carry_reason": fallback_reason or f"{choice}_FALLBACK_SABR"}
                     fit_ms = (time.perf_counter() - t0) * 1000.0
                 else:
                     vols_w = np.array([max(1.0, float(x.get("volume") or 1.0)) for x in rowsv])

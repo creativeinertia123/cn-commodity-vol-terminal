@@ -323,7 +323,12 @@ def fetch_chain(product: str, cfg: dict[str, Any], trade_date: date, as_of_date:
         if price is None or price <= 0:
             continue
         fut_by_key[key] = r
-        fut_meta.append({"symbol": key, "settle": float(price), "last_price": r.get("close"),
+        from .sources import canonical_to_tq_futures
+        try:
+            tq_sym = canonical_to_tq_futures(key, {product: {"exch": exch}})[0]
+        except Exception:
+            tq_sym = None
+        fut_meta.append({"symbol": key, "tq_symbol": tq_sym, "settle": float(price), "last_price": r.get("close"),
                          "settlement_flag": True, "price_basis": "settle",
                          "volume": r.get("volume"), "open_interest": r.get("open_interest")})
 

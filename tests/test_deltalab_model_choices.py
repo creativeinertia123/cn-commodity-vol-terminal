@@ -14,14 +14,15 @@ def _products():
 def test_vol_model_choices_auto_sabr_svi_and_vollib(synthetic_sc_snapshot, budgets):
     eng = CalibrationEngine(_products(), budgets)
     assert "FLAT" not in eng.MODELS
-    assert eng.MODELS == ("AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON")
+    assert eng.MODELS == ("AUTO", "SABR", "SVI", "BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON",
+                          "HESTON", "PDE", "FOURIER", "BINOMIAL")
     auto = eng.run("SC", synthetic_sc_snapshot, synthetic_sc_snapshot["as_of"])
     assert auto["model_choice"] == "AUTO"
     sabr = eng.run("SC", synthetic_sc_snapshot, synthetic_sc_snapshot["as_of"], model_choice="SABR")
     assert sabr["model_choice"] == "SABR" and all(s["model"] == "SABR" for s in sabr["slices"])
     svi = eng.run("SC", synthetic_sc_snapshot, synthetic_sc_snapshot["as_of"], model_choice="SVI")
     assert svi["model_choice"] == "SVI" and all(s["model"] in ("SVI", "SABR") for s in svi["slices"])
-    for choice in ("BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON"):
+    for choice in ("BLACK", "BLACK_SCHOLES", "BLACK_SCHOLES_MERTON", "HESTON", "PDE", "FOURIER", "BINOMIAL"):
         res = eng.run("SC", synthetic_sc_snapshot, synthetic_sc_snapshot["as_of"], model_choice=choice)
         assert res["model_choice"] == choice
         assert all(s["model"] == choice for s in res["slices"])

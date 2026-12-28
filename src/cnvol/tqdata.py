@@ -651,8 +651,9 @@ def worker_kline_partition(payload: dict[str, Any]) -> dict[str, Any]:
             n = int(item.get("data_length", 121))
             max_date = item.get("max_date")
             exclude_last = bool(item.get("exclude_last_bar", False))
+            item_deadline = float(item.get("deadline_s", 30.0))
             try:
-                with tq_deadline(api, 10.0):
+                with tq_deadline(api, item_deadline):
                     df = api.get_kline_serial(tq_sym, int(item.get("duration_seconds", 86400)), data_length=n)
                 recs = df.to_dict("records")
                 if exclude_last and len(recs) > 1:

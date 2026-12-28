@@ -9,6 +9,7 @@ import numpy as np
 from scipy.optimize import least_squares
 
 from .pricing import invert_tree_iv
+from .volmodels import NUMERIC_MODELS, eval_heston_iv
 
 
 def sabr_iv(F: np.ndarray | float, K: np.ndarray | float, T: float,
@@ -205,7 +206,9 @@ def fit_vollib_smile(model: str, F: float, T: float, K: np.ndarray, P: np.ndarra
 def eval_model_slice(model: str, params: dict[str, Any], F: float, T: float, K: np.ndarray) -> np.ndarray:
     if model == "SABR":
         return sabr_iv(F, K, T, params["alpha"], params.get("beta", 0.5), params["rho"], params["nu"])
-    if model in VOLLIB_MODELS:
+    if model == "HESTON":
+        return eval_heston_iv(F, np.atleast_1d(np.asarray(K, dtype=float)), T, float(params.get("r", 0.02)), params)
+    if model in VOLLIB_MODELS or model in NUMERIC_MODELS:
         return _poly_iv(K, F, params)
     return svi_iv(F, K, T, params["params"])
 
